@@ -5,26 +5,63 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.flyfishxu.kadb.mdns.MdnsEndpoint
+import com.flyfishxu.kadb.mdns.MdnsServiceType
+import com.superchilpil.jtgpodcastmanager.data.DiscoveredVideo as StoredVideo
+import com.superchilpil.jtgpodcastmanager.data.EpisodeEntity
+import com.superchilpil.jtgpodcastmanager.data.EpisodeStatus
+import com.superchilpil.jtgpodcastmanager.data.PlaylistEntity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private enum class AppTab(val label: String) {
+    HOME("Home"), PLAYLISTS("Playlists"), LIBRARY("Library"), WATCH("Watch"), SETTINGS("Settings")
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = application as PodcastApplication
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    DashboardPlaceholder()
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PodcastManagerApp(app)
                 }
             }
         }
@@ -32,26 +69,317 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun DashboardPlaceholder() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+private fun PodcastManagerApp(app: PodcastApplication) {
+    var selected by remember { mutableStateOf(AppTab.HOME) }
+    Scaffold(bottomBar = {
+        NavigationBar {
+            AppTab.entries.forEach { tab ->
+                val icon = when (tab) {
+                    AppTab.HOME -> Icons.Default.Home
+                    AppTab.PLAYLISTS -> Icons.Default.PlaylistPlay
+                    AppTab.LIBRARY -> Icons.Default.LibraryMusic
+                    AppTab.WATCH -> Icons.Default.Watch
+                    AppTab.SETTINGS -> Icons.Default.Settings
+                }
+                NavigationBarItem(
+                    selected = selected == tab,
+                    onClick = { selected = tab },
+                    icon = { Icon(icon, contentDescription = tab.label) },
+                    label = { Text(tab.label) }
+                )
+            }
+        }
+    }) { padding ->
+        when (selected) {
+            AppTab.HOME -> DashboardScreen(app, Modifier.padding(padding)) { selected = it }
+            AppTab.PLAYLISTS -> PlaylistScreen(app, Modifier.padding(padding))
+            AppTab.LIBRARY -> LibraryScreen(app, Modifier.padding(padding))
+            AppTab.WATCH -> WatchScreen(app, Modifier.padding(padding))
+            AppTab.SETTINGS -> SettingsScreen(Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifier, navigate: (AppTab) -> Unit) {
+    var playlistCount by remember { mutableStateOf(0) }
+    var episodeCount by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        playlistCount = app.podcastRepository.playlists().size
+        episodeCount = app.podcastRepository.episodes().size
+    }
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("JTG Podcast Manager", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Android foundation initialized",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
+        Text("Your phone is the central podcast manager.")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricCard("Playlists", playlistCount.toString(), Modifier.weight(1f))
+            MetricCard("Episodes", episodeCount.toString(), Modifier.weight(1f))
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Watch connection", style = MaterialTheme.typography.titleMedium)
+                Text(if (app.watchAdbManager.isConnected()) "Connected over Wireless ADB" else "Not connected")
+                Button(onClick = { navigate(AppTab.WATCH) }) { Text("Manage watch") }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Quick actions", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { navigate(AppTab.PLAYLISTS) }) { Text("Add playlist") }
+                    TextButton(onClick = { navigate(AppTab.LIBRARY) }) { Text("Open library") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf("") }
+    var playlists by remember { mutableStateOf(emptyList<PlaylistEntity>()) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    suspend fun reload() { playlists = app.podcastRepository.playlists() }
+    LaunchedEffect(Unit) { reload() }
+
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("YouTube playlists", style = MaterialTheme.typography.headlineSmall)
+        Text("Public playlists only. No YouTube login or browser cookies.")
+        OutlinedTextField(
+            value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Public YouTube playlist URL") }, singleLine = true
         )
-        Text(
-            "The dashboard, playlist library, downloader, Wireless ADB connection, and watch synchronization are being implemented in separate modules.",
-            style = MaterialTheme.typography.bodyLarge
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = !loading && url.isNotBlank(), onClick = {
+                scope.launch {
+                    loading = true
+                    message = null
+                    runCatching {
+                        val snapshot = app.ytDlpService.getPlaylistSnapshot(url.trim())
+                        val id = app.podcastRepository.addPlaylist(url.trim(), snapshot.title)
+                        app.podcastRepository.reconcilePlaylist(id, snapshot.videos.map {
+                            StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
+                        })
+                        url = ""
+                        reload()
+                        message = "Added ${snapshot.title}."
+                    }.onFailure { message = it.message ?: "Could not add playlist." }
+                    loading = false
+                }
+            }) { Text("Add playlist") }
+
+            TextButton(enabled = !loading && playlists.isNotEmpty(), onClick = {
+                scope.launch {
+                    loading = true
+                    message = null
+                    runCatching {
+                        playlists.filter { it.enabled }.forEach { playlist ->
+                            val snapshot = app.ytDlpService.getPlaylistSnapshot(playlist.url)
+                            app.podcastRepository.reconcilePlaylist(playlist.id, snapshot.videos.map {
+                                StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
+                            })
+                        }
+                        reload()
+                        message = "Playlist check completed."
+                    }.onFailure { message = it.message ?: "Playlist check failed." }
+                    loading = false
+                }
+            }) { Text("Check all") }
+        }
+        if (loading) CircularProgressIndicator()
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(playlists, key = { it.id }) { playlist ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(playlist.title, style = MaterialTheme.typography.titleMedium)
+                        Text(playlist.url, style = MaterialTheme.typography.bodySmall)
+                        Text(if (playlist.enabled) "Enabled" else "Paused")
+                        TextButton(enabled = !loading, onClick = {
+                            scope.launch {
+                                loading = true
+                                runCatching {
+                                    val snapshot = app.ytDlpService.getPlaylistSnapshot(playlist.url)
+                                    app.podcastRepository.reconcilePlaylist(playlist.id, snapshot.videos.map {
+                                        StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
+                                    })
+                                    message = "Updated ${playlist.title}."
+                                }.onFailure { message = it.message ?: "Playlist check failed." }
+                                reload()
+                                loading = false
+                            }
+                        }) { Text("Refresh playlist") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(app: PodcastApplication, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var episodes by remember { mutableStateOf(emptyList<EpisodeEntity>()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    suspend fun reload() { episodes = app.podcastRepository.episodes() }
+    LaunchedEffect(Unit) { reload() }
+
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Episode library", style = MaterialTheme.typography.headlineSmall)
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(episodes, key = { it.videoId }) { episode ->
+                EpisodeCard(episode) {
+                    scope.launch {
+                        runCatching {
+                            app.podcastRepository.markEpisodeManuallyDeleted(episode.videoId)
+                            message = "Deleted; the watch copy is queued for the next sync."
+                            reload()
+                        }.onFailure { message = it.message ?: "Could not delete episode." }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeCard(episode: EpisodeEntity, onDelete: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(episode.title, style = MaterialTheme.typography.titleMedium)
+            episode.channelName?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium)
+            if (episode.status != EpisodeStatus.DELETED) {
+                TextButton(onClick = onDelete) { Text("Delete episode") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    val discovery by app.watchAdbManager.discoveryState.collectAsState()
+    var pairingCode by remember { mutableStateOf("") }
+    var connected by remember { mutableStateOf(app.watchAdbManager.isConnected()) }
+    var files by remember { mutableStateOf(emptyList<String>()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Wear OS watch", style = MaterialTheme.typography.headlineSmall)
+        Text(if (connected) "Connected" else "Disconnected")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { app.watchAdbManager.startDiscovery() }) { Text("Discover watch") }
+            TextButton(onClick = { app.watchAdbManager.stopDiscovery(); files = emptyList() }) { Text("Stop") }
+        }
+        Text("Pairing endpoints", style = MaterialTheme.typography.titleMedium)
+        if (discovery.pairDevices.isEmpty()) {
+            Text("On the watch, open Developer options → Wireless debugging → Pair new device.")
+        }
+        OutlinedTextField(
+            value = pairingCode, onValueChange = { pairingCode = it.filter(Char::isDigit).take(6) },
+            label = { Text("Six-digit pairing code") }, singleLine = true
         )
-        Text(
-            "No YouTube account or browser authentication will be requested. Only public videos in public playlists are supported.",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(discovery.pairDevices, key = { "${it.host}:${it.port}" }) { endpoint ->
+                EndpointCard(endpoint, "Pair") {
+                    scope.launch {
+                        loading = true
+                        message = null
+                        runCatching {
+                            app.watchAdbManager.pair(endpoint, pairingCode)
+                            pairingCode = ""
+                            message = "Paired. Refreshing connection endpoints."
+                            app.watchAdbManager.stopDiscovery()
+                            delay(500)
+                            app.watchAdbManager.startDiscovery()
+                        }.onFailure { message = it.message ?: "Pairing failed." }
+                        loading = false
+                    }
+                }
+            }
+            item { Text("Connection endpoints", style = MaterialTheme.typography.titleMedium) }
+            items(discovery.connectDevices.filter {
+                it.serviceType == MdnsServiceType.TLS_CONNECT || it.serviceType == MdnsServiceType.ADB
+            }, key = { "${it.host}:${it.port}" }) { endpoint ->
+                EndpointCard(endpoint, "Connect") {
+                    scope.launch {
+                        loading = true
+                        message = null
+                        runCatching {
+                            app.watchAdbManager.connect(endpoint)
+                            connected = true
+                            message = "Connected to ${endpoint.name}."
+                        }.onFailure { message = it.message ?: "Connection failed." }
+                        loading = false
+                    }
+                }
+            }
+            if (connected) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !loading, onClick = {
+                            scope.launch {
+                                loading = true
+                                runCatching {
+                                    files = app.watchAdbManager.listFiles("/sdcard/Music/Podcasts")
+                                    message = "Watch library refreshed."
+                                }.onFailure { message = it.message ?: "Could not read watch library." }
+                                loading = false
+                            }
+                        }) { Text("Read watch library") }
+                        TextButton(enabled = !loading, onClick = {
+                            scope.launch {
+                                app.watchAdbManager.disconnect()
+                                connected = false
+                                files = emptyList()
+                            }
+                        }) { Text("Disconnect") }
+                    }
+                }
+                items(files) { path -> Text(path, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        if (loading) CircularProgressIndicator()
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+    }
+}
+
+@Composable
+private fun EndpointCard(endpoint: MdnsEndpoint, actionLabel: String, onAction: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text(endpoint.name, style = MaterialTheme.typography.titleSmall)
+                Text("${endpoint.host}:${endpoint.port}", style = MaterialTheme.typography.bodySmall)
+                Text(endpoint.serviceType.name, style = MaterialTheme.typography.labelSmall)
+            }
+            Button(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        Text("MP3 bitrate: 320 kbps")
+        Text("Automatic playlist checks: planned (one-hour minimum)")
+        Text("Content: public YouTube videos in public playlists only")
+        Text("Authentication and browser cookies: disabled")
     }
 }
