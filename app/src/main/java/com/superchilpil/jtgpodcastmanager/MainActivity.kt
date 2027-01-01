@@ -109,6 +109,9 @@ private fun PodcastManagerApp(app: PodcastApplication) {
 private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifier, navigate: (AppTab) -> Unit) {
     var playlistCount by remember { mutableStateOf(0) }
     var episodeCount by remember { mutableStateOf(0) }
+    var automaticSync by remember {
+        mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("automatic_sync", false))
+    }
     LaunchedEffect(Unit) {
         playlistCount = app.podcastRepository.playlists().size
         episodeCount = app.podcastRepository.episodes().size
@@ -125,6 +128,20 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
                 Text("Watch connection", style = MaterialTheme.typography.titleMedium)
                 Text(if (app.watchAdbManager.isConnected()) "Connected over Wireless ADB" else "Not connected")
                 Button(onClick = { navigate(AppTab.WATCH) }) { Text("Manage watch") }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Automatic synchronization", style = MaterialTheme.typography.titleMedium)
+                        Text("Playlist checks and watch updates")
+                    }
+                    Switch(checked = automaticSync, onCheckedChange = {
+                        automaticSync = it
+                        app.setAutomaticSyncEnabled(it)
+                    })
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {
