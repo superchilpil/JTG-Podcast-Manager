@@ -61,6 +61,7 @@ class YtDlpService(context: Context) {
         videoId: String,
         outputDirectory: File,
         bitrateKbps: Int = 320,
+        artwork: File? = null,
         title: String? = null,
         channel: String? = null
     ): File = withContext(Dispatchers.IO) {
@@ -81,10 +82,19 @@ class YtDlpService(context: Context) {
         }
 
         val output = File(outputDirectory, "$videoId.mp3")
-        val arguments = mutableListOf(
-            "-y",
-            "-i", source.absolutePath,
-            "-vn",
+        val arguments = mutableListOf("-y", "-i", source.absolutePath)
+        if (artwork?.isFile == true) {
+            arguments += listOf(
+                "-i", artwork.absolutePath,
+                "-map", "0:a:0",
+                "-map", "1:v:0",
+                "-c:v", "mjpeg",
+                "-disposition:v:0", "attached_pic"
+            )
+        } else {
+            arguments += "-vn"
+        }
+        arguments += listOf(
             "-codec:a", "libmp3lame",
             "-b:a", "${bitrateKbps}k",
             "-id3v2_version", "3",
