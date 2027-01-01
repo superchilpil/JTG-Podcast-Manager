@@ -1,5 +1,6 @@
 package com.superchilpil.jtgpodcastmanager.work
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.os.Environment
 import androidx.work.BackoffPolicy
@@ -7,6 +8,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -171,11 +173,20 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
 class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
 
+    private suspend fun trySetForeground(info: ForegroundInfo) {
+        try {
+            setForeground(info)
+        } catch (_: ForegroundServiceStartNotAllowedException) {
+            // Android may reject foreground-service launches for scheduled background work.
+            // Continue as ordinary WorkManager work; persisted sync state makes retries safe.
+        }
+    }
+
     override suspend fun doWork(): Result {
         val app = applicationContext as PodcastApplication
         val adb = app.watchAdbManager
         try {
-            setForeground(PodcastNotifications.foregroundInfo(
+            trySetForeground(PodcastNotifications.foregroundInfo(
                 applicationContext, "Synchronizing watch", "Connecting to Wear OS watch",
                 PodcastNotifications.WATCH_ID
             ))
@@ -185,7 +196,7 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
             // the remote path is confirmed absent.
             val deletions = app.podcastRepository.pendingDeletions()
             for ((index, deletion) in deletions.withIndex()) {
-                setForeground(PodcastNotifications.foregroundInfo(
+                trySetForeground(PodcastNotifications.foregroundInfo(
                     applicationContext, "Synchronizing watch", "Removing ${deletion.videoId}",
                     PodcastNotifications.WATCH_ID, index, deletions.size
                 ))
@@ -198,7 +209,7 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
             }
             var transferred = 0
             for ((index, episode) in episodes.withIndex()) {
-                setForeground(PodcastNotifications.foregroundInfo(
+                trySetForeground(PodcastNotifications.foregroundInfo(
                     applicationContext, "Synchronizing watch", episode.title,
                     PodcastNotifications.WATCH_ID, index, episodes.size
                 ))
