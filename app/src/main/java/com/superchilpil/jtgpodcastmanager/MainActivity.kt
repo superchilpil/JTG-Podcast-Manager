@@ -165,6 +165,9 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
                 Text("Quick actions", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { navigate(AppTab.PLAYLISTS) }) { Text("Add playlist") }
+                    TextButton(onClick = { navigate(AppTab.LIBRARY) }) { Text("Open library") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { PlaylistCheckWorker.enqueue(app.applicationContext) }) { Text("Check playlists") }
                     TextButton(onClick = { WatchSyncWorker.enqueue(app.applicationContext) }) { Text("Sync watch") }
                 }
