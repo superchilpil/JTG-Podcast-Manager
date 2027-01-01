@@ -19,6 +19,8 @@ class PodcastRepository(private val database: PodcastDatabase) {
     suspend fun episodes(playlistId: Long): List<EpisodeEntity> = dao.getEpisodesForPlaylist(playlistId)
     suspend fun pendingDeletions(): List<PendingWatchDeletionEntity> = dao.getPendingWatchDeletions()
     suspend fun downloadCandidates(): List<EpisodeEntity> = dao.getDownloadCandidates()
+    suspend fun playlistFolderForEpisode(videoId: String): String =
+        sanitizeFolderName(dao.getPrimaryPlaylistTitle(videoId) ?: "Podcasts")
 
     suspend fun addPlaylist(url: String, title: String): Long {
         require(url.startsWith("https://www.youtube.com/") || url.startsWith("https://youtube.com/")) {
@@ -194,6 +196,17 @@ class PodcastRepository(private val database: PodcastDatabase) {
 
     suspend fun acknowledgeWatchDeletion(remotePath: String) {
         dao.resolveWatchDeletion(remotePath)
+    }
+
+    private fun sanitizeFolderName(value: String): String {
+        val cleaned = value
+            .replace("/", "_").replace("\\", "_")
+            .replace(":", "_").replace("*", "_")
+            .replace("?", "_").replace("\"", "_")
+            .replace("<", "_").replace(">", "_").replace("|", "_")
+            .filterNot { it.isISOControl() }
+            .trim().trimEnd('.')
+        return cleaned.ifBlank { "Podcasts" }
     }
 
     private fun joinRemotePath(root: String, relative: String): String =
