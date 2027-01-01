@@ -14,8 +14,8 @@ class PublicContentError(ValueError):
     pass
 
 
-def _base_options():
-    return {
+def _base_options(js_runtime_path):
+    options = {
         "quiet": True,
         "no_warnings": True,
         "ignoreerrors": False,
@@ -26,6 +26,10 @@ def _base_options():
         # Deliberately do not set cookiefile, cookiesfrombrowser, username,
         # password, netrc, or any authentication-related options.
     }
+    if not js_runtime_path:
+        raise RuntimeError("The bundled JavaScript runtime is unavailable; refusing to run yt-dlp without YouTube EJS support.")
+    options["js_runtimes"] = {"quickjs": {"path": js_runtime_path}}
+    return options
 
 
 def _require_public(info, label):
@@ -48,9 +52,9 @@ def _playlist_id_from_url(url):
     return playlist_id
 
 
-def get_playlist_snapshot(url):
+def get_playlist_snapshot(url, js_runtime_path):
     _playlist_id_from_url(url)
-    options = _base_options()
+    options = _base_options(js_runtime_path)
     options.update({
         "extract_flat": False,
         "skip_download": True,
@@ -105,9 +109,9 @@ def get_playlist_snapshot(url):
         }, ensure_ascii=False)
 
 
-def download_audio_source(video_url, output_directory):
+def download_audio_source(video_url, output_directory, js_runtime_path):
     os.makedirs(output_directory, exist_ok=True)
-    options = _base_options()
+    options = _base_options(js_runtime_path)
     options.update({
         "noplaylist": True,
         "format": "bestaudio/best",
@@ -131,9 +135,9 @@ def download_audio_source(video_url, output_directory):
         return matches[0]
 
 
-def download_thumbnail_source(video_url, output_directory):
+def download_thumbnail_source(video_url, output_directory, js_runtime_path):
     os.makedirs(output_directory, exist_ok=True)
-    options = _base_options()
+    options = _base_options(js_runtime_path)
     options.update({
         "noplaylist": True,
         "skip_download": True,
