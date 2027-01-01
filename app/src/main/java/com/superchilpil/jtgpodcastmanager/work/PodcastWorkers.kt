@@ -34,7 +34,7 @@ class PlaylistCheckWorker(context: Context, parameters: WorkerParameters) :
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                "check-playlists-now", ExistingWorkPolicy.KEEP, request
+                "check-playlists-now", ExistingWorkPolicy.APPEND_OR_REPLACE, request
             )
         }
     }
@@ -125,7 +125,7 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                DOWNLOAD_EPISODES, ExistingWorkPolicy.KEEP, request
+                DOWNLOAD_EPISODES, ExistingWorkPolicy.APPEND_OR_REPLACE, request
             )
         }
     }
@@ -180,7 +180,7 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                SYNC_WATCH, ExistingWorkPolicy.KEEP, request
+                SYNC_WATCH, ExistingWorkPolicy.APPEND_OR_REPLACE, request
             )
         }
     }
