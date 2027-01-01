@@ -76,19 +76,16 @@ def get_playlist_snapshot(url, js_runtime_path):
             if entry is None:
                 # A partial snapshot must never be treated as an empty/removal snapshot.
                 raise RuntimeError("yt-dlp returned an incomplete playlist entry; refusing reconciliation.")
-            availability = entry.get("availability")
-            if availability in ("private", "unlisted", "needs_auth", "premium_only", "subscriber_only"):
-                continue
-            if availability != "public":
-                raise RuntimeError(
-                    "Video {} has unknown availability {!r}; refusing an incomplete playlist snapshot.".format(
-                        entry.get("id", "unknown"), availability
-                    )
-                )
-
+            # Flat playlist entries intentionally omit per-video availability.
+            # Keep their stable IDs and metadata so scans remain fast. Explicit
+            # private/deleted placeholders are excluded; every candidate is
+            # independently checked as public before audio or artwork download.
             video_id = entry.get("id")
             if not video_id:
                 raise RuntimeError("A playlist entry did not include a video ID.")
+            title = (entry.get("title") or "").strip()
+            if title.lower() in ("private video", "deleted video", "[private video]", "[deleted video]"):
+                continue
             published = entry.get("release_timestamp") or entry.get("timestamp")
             if published is None and entry.get("upload_date"):
                 try:
@@ -100,7 +97,7 @@ def get_playlist_snapshot(url, js_runtime_path):
 
             videos.append({
                 "videoId": video_id,
-                "title": entry.get("title") or video_id,
+                "title": title or video_id,
                 "channelName": entry.get("channel") or entry.get("uploader"),
                 "webpageUrl": entry.get("webpage_url") or "https://www.youtube.com/watch?v=" + video_id,
                 "publishedAt": published,
