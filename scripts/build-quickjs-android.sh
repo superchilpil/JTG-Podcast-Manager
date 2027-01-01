@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="\${RUNNER_TEMP:-\${TMPDIR:-/tmp}}/quickjs-ng-android"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/quickjs-ng-android"
 VERSION="v0.19.0"
-NDK="\${ANDROID_NDK_HOME:-\${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/27.2.12479018}"
+NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/27.2.12479018}"
 TOOLCHAIN="$NDK/build/cmake/android.toolchain.cmake"
 
 if [[ ! -f "$TOOLCHAIN" ]]; then
