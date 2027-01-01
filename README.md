@@ -61,6 +61,26 @@ The repository now contains an Android/Compose build foundation, a Room data mod
 - Do not silently re-download manually deleted episodes during startup or reconnection.
 - Keep tool versions pinned and updateable independently from the application.
 
+
+## Building locally
+
+Requirements:
+
+- JDK 17
+- Android SDK Platform 36 and Build Tools 36.0.0
+- Android NDK 27.2.12479018
+- CMake 3.22.1 or newer
+- Gradle 8.13
+
+Build the ABI-specific QuickJS-ng runtime before invoking Gradle:
+
+```bash
+bash scripts/build-quickjs-android.sh
+gradle testDebugUnitTest assembleDebug
+```
+
+The QuickJS executables are generated into `app/src/main/assets/jsruntime/` and are intentionally excluded from Git. CI builds them from the pinned upstream tag before compiling the APK.
+
 ## License
 
 The Windows reference project is GPL-3.0. Review source and dependency licenses before copying or adapting code. Preserve applicable notices and license obligations.
