@@ -96,7 +96,7 @@ The QuickJS executables are generated into `app/src/main/jniLibs/` and are inten
 ## GitHub Actions
 
 - **Android Testing** (`.github/workflows/android-test.yml`) runs on pushes to `main`, pull requests, and manual dispatch. It builds QuickJS, runs unit tests, assembles a debug APK, and uploads test reports plus an APK artifact named `jtg-podcast-manager-debug-<run number>`.
-- **Android Release** (`.github/workflows/android-release.yml`) runs for `v*` tags or manual dispatch against an existing tag. It runs tests, builds a signed release APK, and publishes a GitHub Release with generated notes.
+- **Android Release** (`.github/workflows/android-release.yml`) runs for `v*` tags or manual dispatch. On manual dispatch, leave the version input blank to create `v1.0.0` for the first release and increment the patch number for later releases, or enter a version such as `1.2.0` to choose it manually. It runs tests, builds a signed release APK with matching Android versionName/versionCode, creates and pushes the tag, and publishes a GitHub Release with generated notes.
 
 Before the first release, configure these repository Actions secrets with a persistent Android upload/release keystore: `ANDROID_KEYSTORE_BASE64` (base64-encoded JKS/PKCS12 file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep the same keystore for future releases so updates can install over previous versions. The release workflow intentionally fails if signing secrets are missing.
 
