@@ -31,9 +31,9 @@ The Android implementation is being built as separate layers:
 - **Domain:** Playlist reconciliation, episode state, and deletion rules ported from the Windows core.
 - **Persistence:** Room/SQLite-backed playlist, episode, membership, and pending-deletion state.
 - **Downloader:** Embedded Python 3.13 through Chaquopy, pinned yt-dlp/yt-dlp-ejs, a bundled QuickJS-ng runtime for YouTube challenge solving, and FFmpegKit for MP3 conversion. No Termux dependency.
-- **Watch transport:** [Kadb](https://github.com/flyfishxu/Kadb) provides Wireless ADB TLS pairing, mDNS discovery, shell operations, and file transfer without bundling the ADB executable.
+- **Watch transport:** [Kadb](https://github.com/flyfishxu/Kadb) provides Wireless ADB TLS pairing, shell operations, and file transfer without bundling the ADB executable.
 - **Sync engine:** Idempotent reconciliation, retryable transfers, and acknowledged deletion processing.
-- **Background work:** Android background scheduling and foreground transfer execution where required.
+- **Background work:** Android background scheduling and retryable download/synchronization workers.
 
 Kadb is an Apache-2.0 Kotlin library which is already used by WearOS Toolbox. Android Network Service Discovery (NSD) is used directly for `_adb-tls-connect._tcp` and `_adb-tls-pairing._tcp` discovery. GeminiMan remains a workflow reference only; its ADB implementation is not being copied.
 
@@ -49,7 +49,7 @@ https://github.com/ITDev93/Geminiman-WearOS-Manager
 
 ## Development status
 
-The repository now contains an Android/Compose build foundation, a Room data model and initial playlist reconciliation layer, a Kadb-backed Wireless ADB manager, an embedded yt-dlp/FFmpeg bridge, and a QuickJS-ng build/installation path for YouTube EJS. This is early scaffolding, not a feature-complete app: end-to-end synchronization orchestration, background workers, complete UI, and physical-device validation are still outstanding.
+The repository now contains a native Android dashboard, playlist and library screens, Room persistence, transactional playlist reconciliation and deletion tracking, a Kadb-backed TLS Wireless ADB manager with Android NSD discovery and saved-device reconnection, an embedded yt-dlp/QuickJS/FFmpeg pipeline, and opt-in hourly WorkManager jobs for playlist checks, downloads, and watch synchronization. This is still an early port: physical Pixel Watch validation, foreground transfer progress/notifications, watch storage/device details, complete Windows feature parity, and release packaging remain outstanding.
 
 ## Safety and reliability requirements
 
