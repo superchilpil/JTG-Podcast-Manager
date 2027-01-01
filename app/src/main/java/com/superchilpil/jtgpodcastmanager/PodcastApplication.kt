@@ -30,9 +30,21 @@ class PodcastApplication : Application() {
         private set
 
     fun setAutomaticSyncEnabled(enabled: Boolean) {
-        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("automatic_sync", enabled).apply()
-        if (enabled) AutomaticSyncScheduler.enable(applicationContext)
-        else AutomaticSyncScheduler.disable(applicationContext)
+        val preferences = getSharedPreferences("settings", MODE_PRIVATE)
+        preferences.edit().putBoolean("automatic_sync", enabled).apply()
+        if (enabled) AutomaticSyncScheduler.enable(
+            applicationContext,
+            preferences.getInt("check_interval_hours", 1)
+        ) else AutomaticSyncScheduler.disable(applicationContext)
+    }
+
+    fun setCheckIntervalHours(hours: Int) {
+        val safeHours = hours.coerceIn(1, 168)
+        val preferences = getSharedPreferences("settings", MODE_PRIVATE)
+        preferences.edit().putInt("check_interval_hours", safeHours).apply()
+        if (preferences.getBoolean("automatic_sync", false)) {
+            AutomaticSyncScheduler.enable(applicationContext, safeHours)
+        }
     }
 
     override fun onCreate() {
@@ -54,7 +66,10 @@ class PodcastApplication : Application() {
             }
         }
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("automatic_sync", false)) {
-            AutomaticSyncScheduler.enable(applicationContext)
+            AutomaticSyncScheduler.enable(
+                applicationContext,
+                getSharedPreferences("settings", MODE_PRIVATE).getInt("check_interval_hours", 1)
+            )
         }
     }
 }
