@@ -13,11 +13,19 @@ import androidx.room.TypeConverters
         PlaylistMembershipEntity::class,
         PendingWatchDeletionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class PodcastDatabase : RoomDatabase() {
     abstract fun podcastDao(): PodcastDao
+
+    companion object {
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE episodes ADD COLUMN artworkPath TEXT")
+            }
+        }
+    }
 }
 
 class PodcastConverters {
