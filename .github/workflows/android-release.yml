@@ -144,8 +144,11 @@ jobs:
             echo "Release APK was not produced." >&2
             exit 1
           fi
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          echo "name=JTG-Podcast-Manager-v$RELEASE_VERSION.apk" >> "$GITHUB_OUTPUT"
+          APK_NAME="JTG-Podcast-Manager-v$RELEASE_VERSION.apk"
+          mkdir -p release-output
+          cp "$APK" "release-output/$APK_NAME"
+          echo "path=release-output/$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Create and push release tag
         if: steps.version.outputs.create_tag == 'true'
