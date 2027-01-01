@@ -101,7 +101,7 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
                     videoId = episode.videoId,
                     localPath = mp3.absolutePath,
                     artworkPath = artwork?.absolutePath,
-                    watchRelativePath = "${episode.videoId}.mp3"
+                    watchRelativePath = mp3.name
                 )
             } catch (error: Exception) {
                 app.podcastRepository.updateEpisodeState(
