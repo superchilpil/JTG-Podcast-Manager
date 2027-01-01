@@ -91,7 +91,14 @@ bash scripts/build-quickjs-android.sh
 gradle testDebugUnitTest assembleDebug
 ```
 
-The QuickJS executables are generated into `app/src/main/assets/jsruntime/` and are intentionally excluded from Git. CI builds them from the pinned upstream tag before compiling the APK.
+The QuickJS executables are generated into `app/src/main/jniLibs/` and are intentionally excluded from Git. Android extracts them into the app native-library directory so they can execute on devices. CI builds them from the pinned upstream tag before compiling the APK.
+
+## GitHub Actions
+
+- **Android Testing** (`.github/workflows/android-test.yml`) runs on pushes to `main`, pull requests, and manual dispatch. It builds QuickJS, runs unit tests, assembles a debug APK, and uploads test reports plus an APK artifact named `jtg-podcast-manager-debug-<run number>`.
+- **Android Release** (`.github/workflows/android-release.yml`) runs for `v*` tags or manual dispatch against an existing tag. It runs tests, builds a signed release APK, and publishes a GitHub Release with generated notes.
+
+Before the first release, configure these repository Actions secrets with a persistent Android upload/release keystore: `ANDROID_KEYSTORE_BASE64` (base64-encoded JKS/PKCS12 file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep the same keystore for future releases so updates can install over previous versions. The release workflow intentionally fails if signing secrets are missing.
 
 ## License
 
