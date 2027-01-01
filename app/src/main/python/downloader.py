@@ -128,7 +128,7 @@ def download_audio_source(video_url, output_directory, js_runtime_path):
 
         # Some extractors revise the extension after format selection.
         video_id = info.get("id")
-        matches = glob.glob(os.path.join(output_directory, "* [" + video_id + "].*"))
+        matches = glob.glob(os.path.join(output_directory, "*" + glob.escape(" [" + video_id + "]") + ".*"))
         matches = [path for path in matches if not path.lower().endswith((".part", ".ytdl"))]
         if len(matches) != 1:
             raise RuntimeError("yt-dlp finished without producing one unambiguous audio source file.")
