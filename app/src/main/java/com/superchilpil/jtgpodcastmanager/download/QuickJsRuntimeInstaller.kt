@@ -18,7 +18,8 @@ class QuickJsRuntimeInstaller(context: Context) {
         val target = File(appContext.filesDir, "runtime/$abi/qjs")
         val expectedVersion = "QuickJS-ng version 0.19.0"
 
-        if (!target.isFile || !readHelp(target).contains(expectedVersion)) {
+        val installedVersion = if (target.isFile) runCatching { readHelp(target) }.getOrDefault("") else ""
+        if (!installedVersion.contains(expectedVersion)) {
             target.parentFile?.mkdirs()
             appContext.assets.open(asset).use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
