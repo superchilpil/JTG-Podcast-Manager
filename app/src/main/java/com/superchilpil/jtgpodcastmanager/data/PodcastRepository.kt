@@ -19,7 +19,7 @@ class PodcastRepository(private val database: PodcastDatabase) {
     suspend fun episodes(playlistId: Long): List<EpisodeEntity> = dao.getEpisodesForPlaylist(playlistId)
     suspend fun pendingDeletions(): List<PendingWatchDeletionEntity> = dao.getPendingWatchDeletions()
     suspend fun downloadCandidates(): List<EpisodeEntity> = dao.getAllEpisodes().filter {
-        !it.manuallyDeleted && it.status in setOf(EpisodeStatus.DISCOVERED, EpisodeStatus.QUEUED, EpisodeStatus.FAILED)
+        !it.manuallyDeleted && it.status in setOf(EpisodeStatus.DISCOVERED, EpisodeStatus.QUEUED, EpisodeStatus.DOWNLOADING, EpisodeStatus.FAILED)
     }
 
     suspend fun addPlaylist(url: String, title: String): Long {
