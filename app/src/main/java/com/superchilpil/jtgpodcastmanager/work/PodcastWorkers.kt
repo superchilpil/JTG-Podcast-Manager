@@ -189,11 +189,12 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
 }
 
 object AutomaticSyncScheduler {
-    fun enable(context: Context) {
+    fun enable(context: Context, intervalHours: Int = 1) {
+        val safeInterval = intervalHours.coerceIn(1, 168)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val playlistCheck = PeriodicWorkRequestBuilder<PlaylistCheckWorker>(1, TimeUnit.HOURS)
+        val playlistCheck = PeriodicWorkRequestBuilder<PlaylistCheckWorker>(safeInterval.toLong(), TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
         val watchSync = PeriodicWorkRequestBuilder<WatchSyncWorker>(1, TimeUnit.HOURS)
