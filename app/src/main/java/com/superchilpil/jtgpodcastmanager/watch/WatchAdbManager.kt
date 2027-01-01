@@ -5,6 +5,9 @@ import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.cert.KadbCert
 import com.flyfishxu.kadb.cert.OkioFilePrivateKeyStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,6 +24,7 @@ import java.io.IOException
 class WatchAdbManager(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val operationMutex = Mutex()
+    private val preferences = appContext.getSharedPreferences("watch_adb", Context.MODE_PRIVATE)
     private val mdns = WatchMdnsDiscovery(appContext)
     private var client: Kadb? = null
     private var connectedEndpoint: WatchAdbEndpoint? = null
@@ -66,6 +70,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
                 client?.close()
                 client = candidate
                 connectedEndpoint = endpoint
+                preferences.edit().putString("service_name", endpoint.name).apply()
             } catch (error: Throwable) {
                 candidate.close()
                 throw error
@@ -73,11 +78,39 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         }
     }
 
-    suspend fun disconnect() = operationMutex.withLock {
+    suspend fun disconnect(forgetDevice: Boolean = false) = operationMutex.withLock {
         withContext(Dispatchers.IO) {
             client?.close()
             client = null
             connectedEndpoint = null
+            if (forgetDevice) preferences.edit().remove("service_name").apply()
+        }
+    }
+
+    suspend fun reconnectLastKnown(timeoutMs: Long = 12_000): Boolean {
+        if (isConnected()) return true
+        val savedName = preferences.getString("service_name", null) ?: return false
+        mdns.start()
+        return try {
+            val endpoint = withTimeoutOrNull(timeoutMs) {
+                mdns.state.map { state -> state.connectDevices.firstOrNull { it.name == savedName } }
+                    .first { it != null }
+            } ?: return false
+            connect(endpoint)
+            true
+        } finally {
+            mdns.stop()
+        }
+    }
+
+    suspend fun remoteFileSize(remotePath: String): Long? {
+        requireAbsoluteRemotePath(remotePath)
+        return operationMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val active = client ?: throw IOException("No watch is connected.")
+                val response = active.shell("stat -c %s -- ${quote(remotePath)}")
+                if (response.exitCode != 0) null else response.allOutput.trim().toLongOrNull()
+            }
         }
     }
 
