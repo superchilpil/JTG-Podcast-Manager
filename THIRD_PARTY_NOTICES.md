@@ -7,10 +7,25 @@ This application incorporates or depends on the following third-party projects. 
 - License: Apache License 2.0
 - Used for: Wireless ADB pairing, shell access, and file transfer.
 
+## SPAKE2-Java
+- Project: https://github.com/Flyfish233/spake2-java
+- License: GNU General Public License v3.0
+- Used transitively by Kadb for Wireless ADB pairing authentication.
+
+## Coil
+- Project: https://github.com/coil-kt/coil
+- License: Apache License 2.0
+- Used for: Rendering locally downloaded episode artwork.
+
 ## Chaquopy
 - Project: https://github.com/chaquo/chaquopy
 - License: MIT
 - Used for: Embedded CPython runtime and Python/Kotlin bridge.
+
+## CPython
+- Project: https://www.python.org/
+- License: Python Software Foundation License
+- Used for: Embedded Python 3.13 runtime supplied through Chaquopy.
 
 ## yt-dlp
 - Project: https://github.com/yt-dlp/yt-dlp
