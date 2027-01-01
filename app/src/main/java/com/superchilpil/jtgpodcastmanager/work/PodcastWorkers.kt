@@ -67,7 +67,10 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
     override suspend fun doWork(): Result {
         val app = applicationContext as PodcastApplication
         val candidates = app.podcastRepository.downloadCandidates()
-        if (candidates.isEmpty()) return Result.success()
+        if (candidates.isEmpty()) {
+            WatchSyncWorker.enqueue(applicationContext)
+            return Result.success()
+        }
 
         val musicRoot = app.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: app.filesDir
         val audioDirectory = File(musicRoot, "Podcasts")
@@ -111,9 +114,8 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
             }
         }
 
-        if (failed) return Result.retry()
         WatchSyncWorker.enqueue(applicationContext)
-        return Result.success()
+        return if (failed) Result.retry() else Result.success()
     }
 
     companion object {
