@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.superchilpil.jtgpodcastmanager.watch.WatchAdbEndpoint
 import com.superchilpil.jtgpodcastmanager.watch.WatchAdbServiceType
+import com.superchilpil.jtgpodcastmanager.watch.WatchDeviceInfo
 import com.superchilpil.jtgpodcastmanager.data.DiscoveredVideo as StoredVideo
 import com.superchilpil.jtgpodcastmanager.data.EpisodeEntity
 import com.superchilpil.jtgpodcastmanager.data.EpisodeStatus
@@ -302,8 +303,13 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
     var pairingCode by remember { mutableStateOf("") }
     var connected by remember { mutableStateOf(app.watchAdbManager.isConnected()) }
     var files by remember { mutableStateOf(emptyList<String>()) }
+    var deviceInfo by remember { mutableStateOf<WatchDeviceInfo?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(connected) {
+        deviceInfo = if (connected) runCatching { app.watchAdbManager.getDeviceInfo() }.getOrNull() else null
+    }
 
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Wear OS watch", style = MaterialTheme.typography.headlineSmall)
@@ -358,6 +364,19 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
             }
             if (connected) {
                 item {
+                    deviceInfo?.let { info ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(info.model, style = MaterialTheme.typography.titleMedium)
+                                Text("Android / Wear OS: ${info.androidVersion}")
+                                if (info.storageTotalBytes != null && info.storageAvailableBytes != null) {
+                                    Text("Storage: ${formatBytes(info.storageAvailableBytes)} free of ${formatBytes(info.storageTotalBytes)}")
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(enabled = !loading, onClick = {
                             scope.launch {
@@ -374,6 +393,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
                                 app.watchAdbManager.disconnect(forgetDevice = true)
                                 connected = false
                                 files = emptyList()
+                                deviceInfo = null
                             }
                         }) { Text("Disconnect") }
                     }
@@ -445,4 +465,15 @@ private fun SettingsScreen(app: PodcastApplication, modifier: Modifier = Modifie
         Text("Content: public YouTube videos in public playlists only")
         Text("Authentication and browser cookies: disabled")
     }
+}
+
+private fun formatBytes(value: Long): String {
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var size = value.toDouble()
+    var unit = 0
+    while (size >= 1024 && unit < units.lastIndex) {
+        size /= 1024
+        unit++
+    }
+    return "%.1f %s".format(size, units[unit])
 }
