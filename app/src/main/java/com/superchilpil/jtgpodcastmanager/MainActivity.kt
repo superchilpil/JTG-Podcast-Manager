@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -384,6 +385,7 @@ private fun EndpointCard(endpoint: WatchAdbEndpoint, actionLabel: String, onActi
 
 @Composable
 private fun SettingsScreen(app: PodcastApplication, modifier: Modifier = Modifier) {
+    var bitrate by remember { mutableStateOf(app.mp3BitrateKbps()) }
     var automaticSync by remember {
         mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("automatic_sync", false))
     }
@@ -392,7 +394,16 @@ private fun SettingsScreen(app: PodcastApplication, modifier: Modifier = Modifie
     }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
-        Text("MP3 bitrate: 320 kbps")
+        Text("MP3 bitrate")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(128, 192, 256, 320).forEach { option ->
+                FilterChip(
+                    selected = bitrate == option,
+                    onClick = { bitrate = option; app.setMp3BitrateKbps(option) },
+                    label = { Text("$option kbps") }
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Automatic synchronization", style = MaterialTheme.typography.titleMedium)
