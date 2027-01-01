@@ -16,7 +16,9 @@ class QuickJsRuntimeInstaller(context: Context) {
             ?: throw IOException("This device ABI is not supported by the bundled JavaScript runtime.")
         val asset = "jsruntime/$abi/qjs"
         val target = File(appContext.filesDir, "runtime/$abi/qjs")
-        if (!target.isFile || target.length() == 0L) {
+        val expectedVersion = "QuickJS-ng version 0.19.0"
+
+        if (!target.isFile || !readHelp(target).contains(expectedVersion)) {
             target.parentFile?.mkdirs()
             appContext.assets.open(asset).use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
@@ -26,14 +28,19 @@ class QuickJsRuntimeInstaller(context: Context) {
             throw IOException("Could not mark the JavaScript runtime executable.")
         }
 
-        val process = ProcessBuilder(target.absolutePath, "--help")
+        val output = readHelp(target)
+        if (!output.contains(expectedVersion)) {
+            throw IOException("The bundled QuickJS runtime failed its self-check: $output")
+        }
+        target
+    }
+
+    private fun readHelp(binary: File): String {
+        val process = ProcessBuilder(binary.absolutePath, "--help")
             .redirectErrorStream(true)
             .start()
         val output = process.inputStream.bufferedReader().use { it.readText() }
         process.waitFor()
-        if (!output.contains("QuickJS-ng version")) {
-            throw IOException("The bundled QuickJS runtime failed its self-check: $output")
-        }
-        target
+        return output
     }
 }
