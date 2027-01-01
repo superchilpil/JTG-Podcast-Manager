@@ -37,6 +37,6 @@ for ABI in arm64-v8a x86_64; do
   DEST="$ROOT/app/src/main/jniLibs/$ABI"
   mkdir -p "$DEST"
   install -m 0755 "$QJS" "$DEST/libqjs.so"
-  "$DEST/libqjs.so" --help >/dev/null 2>&1
+  # This is an Android-targeted ELF binary; it must not be executed on the Linux CI host.
   echo "Built QuickJS for $ABI: $DEST/libqjs.so"
 done
