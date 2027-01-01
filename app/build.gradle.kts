@@ -34,6 +34,7 @@ android {
     }
 
     packaging {
+        jniLibs.useLegacyPackaging = true
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         resources.pickFirsts += "META-INF/LICENSE.md"
         resources.pickFirsts += "META-INF/NOTICE.md"
