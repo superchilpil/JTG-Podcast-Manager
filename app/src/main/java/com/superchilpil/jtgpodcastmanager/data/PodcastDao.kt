@@ -53,7 +53,7 @@ interface PodcastDao {
     @Query("UPDATE episodes SET status = :status, localFilePath = :localPath, lastError = :error WHERE videoId = :videoId")
     suspend fun setEpisodeState(videoId: String, status: EpisodeStatus, localPath: String?, error: String?)
 
-    @Query("UPDATE episodes SET status = 'DELETED', manuallyDeleted = 1, lastError = NULL WHERE videoId = :videoId")
+    @Query("UPDATE episodes SET status = 'DELETED', manuallyDeleted = 1, localFilePath = NULL, lastError = NULL WHERE videoId = :videoId")
     suspend fun markManuallyDeleted(videoId: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
