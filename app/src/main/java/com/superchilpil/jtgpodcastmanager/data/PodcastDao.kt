@@ -38,6 +38,9 @@ interface PodcastDao {
     @Query("SELECT videoId FROM playlist_memberships WHERE playlistId = :playlistId")
     suspend fun getPlaylistVideoIds(playlistId: Long): List<String>
 
+    @Query("SELECT p.title FROM playlists p INNER JOIN playlist_memberships m ON m.playlistId = p.id WHERE m.videoId = :videoId ORDER BY p.title COLLATE NOCASE LIMIT 1")
+    suspend fun getPrimaryPlaylistTitle(videoId: String): String?
+
     @Query("DELETE FROM playlist_memberships WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeMembership(playlistId: Long, videoId: String)
 
