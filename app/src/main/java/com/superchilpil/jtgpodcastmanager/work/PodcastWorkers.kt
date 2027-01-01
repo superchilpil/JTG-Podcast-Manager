@@ -16,6 +16,8 @@ import com.superchilpil.jtgpodcastmanager.PodcastApplication
 import com.superchilpil.jtgpodcastmanager.data.DiscoveredVideo as StoredVideo
 import com.superchilpil.jtgpodcastmanager.data.EpisodeStatus
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 private const val PERIODIC_PLAYLIST_CHECK = "periodic-public-playlist-check"
@@ -205,9 +207,23 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
                 if (!localFile.isFile) continue
 
                 val remotePath = WATCH_ROOT.trimEnd('/') + "/" + relativePath.trimStart('/')
+                val localSize = localFile.length()
                 val remoteSize = adb.remoteFileSize(remotePath)
-                if (remoteSize != localFile.length()) {
+                var shouldPush = remoteSize != localSize
+                var localHash: String? = null
+                if (!shouldPush) {
+                    localHash = sha256(localFile)
+                    val remoteHash = adb.remoteSha256(remotePath)
+                    if (remoteHash != null && remoteHash != localHash) shouldPush = true
+                }
+                if (shouldPush) {
+                    if (localHash == null) localHash = sha256(localFile)
                     adb.pushFile(localFile, remotePath)
+                    val verifiedSize = adb.remoteFileSize(remotePath)
+                    val verifiedHash = adb.remoteSha256(remotePath)
+                    if (verifiedSize != localSize || (verifiedHash != null && verifiedHash != localHash)) {
+                        throw IOException("Watch transfer verification failed for ${episode.title}.")
+                    }
                 }
                 app.podcastRepository.markEpisodeWatchSynced(episode.videoId)
                 transferred++
@@ -263,4 +279,17 @@ object AutomaticSyncScheduler {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_PLAYLIST_CHECK)
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WATCH_SYNC)
     }
+}
+
+private fun sha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }
