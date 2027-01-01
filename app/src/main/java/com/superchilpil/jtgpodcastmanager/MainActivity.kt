@@ -41,8 +41,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.flyfishxu.kadb.mdns.MdnsEndpoint
-import com.flyfishxu.kadb.mdns.MdnsServiceType
+import com.superchilpil.jtgpodcastmanager.watch.WatchAdbEndpoint
+import com.superchilpil.jtgpodcastmanager.watch.WatchAdbServiceType
 import com.superchilpil.jtgpodcastmanager.data.DiscoveredVideo as StoredVideo
 import com.superchilpil.jtgpodcastmanager.data.EpisodeEntity
 import com.superchilpil.jtgpodcastmanager.data.EpisodeStatus
@@ -314,7 +314,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
             }
             item { Text("Connection endpoints", style = MaterialTheme.typography.titleMedium) }
             items(discovery.connectDevices.filter {
-                it.serviceType == MdnsServiceType.TLS_CONNECT || it.serviceType == MdnsServiceType.ADB
+                it.serviceType == WatchAdbServiceType.TLS_CONNECT || it.serviceType == WatchAdbServiceType.ADB
             }, key = { "${it.host}:${it.port}" }) { endpoint ->
                 EndpointCard(endpoint, "Connect") {
                     scope.launch {
@@ -360,7 +360,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun EndpointCard(endpoint: MdnsEndpoint, actionLabel: String, onAction: () -> Unit) {
+private fun EndpointCard(endpoint: WatchAdbEndpoint, actionLabel: String, onAction: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
