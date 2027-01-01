@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 enum class WatchAdbServiceType {
-    ADB,
     TLS_CONNECT,
     TLS_PAIRING
 }
@@ -41,7 +40,6 @@ class WatchMdnsDiscovery(context: Context) : AutoCloseable {
             if (listeners.isNotEmpty()) return
             _state.update { it.copy(loading = true, status = "Discovering", connectDevices = emptyList(), pairDevices = emptyList()) }
             listOf(
-                "_adb._tcp.",
                 "_adb-tls-connect._tcp.",
                 "_adb-tls-pairing._tcp."
             ).forEach { serviceType ->
@@ -123,7 +121,6 @@ class WatchMdnsDiscovery(context: Context) : AutoCloseable {
     private fun serviceType(value: String): WatchAdbServiceType? = when {
         value.contains("_adb-tls-pairing") -> WatchAdbServiceType.TLS_PAIRING
         value.contains("_adb-tls-connect") -> WatchAdbServiceType.TLS_CONNECT
-        value.contains("_adb._tcp") -> WatchAdbServiceType.ADB
         else -> null
     }
 
