@@ -53,6 +53,7 @@ import com.superchilpil.jtgpodcastmanager.data.EpisodeEntity
 import com.superchilpil.jtgpodcastmanager.data.EpisodeStatus
 import com.superchilpil.jtgpodcastmanager.data.PlaylistEntity
 import com.superchilpil.jtgpodcastmanager.work.EpisodeDownloadWorker
+import com.superchilpil.jtgpodcastmanager.work.PlaylistCheckWorker
 import com.superchilpil.jtgpodcastmanager.work.WatchSyncWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,7 +165,8 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
                 Text("Quick actions", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { navigate(AppTab.PLAYLISTS) }) { Text("Add playlist") }
-                    TextButton(onClick = { navigate(AppTab.LIBRARY) }) { Text("Open library") }
+                    TextButton(onClick = { PlaylistCheckWorker.enqueue(app.applicationContext) }) { Text("Check playlists") }
+                    TextButton(onClick = { WatchSyncWorker.enqueue(app.applicationContext) }) { Text("Sync watch") }
                 }
             }
         }
