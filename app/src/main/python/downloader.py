@@ -115,7 +115,7 @@ def download_audio_source(video_url, output_directory, js_runtime_path):
     options.update({
         "noplaylist": True,
         "format": "bestaudio/best",
-        "outtmpl": os.path.join(output_directory, "%(id)s.%(ext)s"),
+        "outtmpl": os.path.join(output_directory, "%(title).180B [%(id)s].%(ext)s"),
         "skip_download": False,
     })
     with YoutubeDL(options) as ydl:
@@ -128,7 +128,7 @@ def download_audio_source(video_url, output_directory, js_runtime_path):
 
         # Some extractors revise the extension after format selection.
         video_id = info.get("id")
-        matches = glob.glob(os.path.join(output_directory, video_id + ".*"))
+        matches = glob.glob(os.path.join(output_directory, "* [" + video_id + "].*"))
         matches = [path for path in matches if not path.lower().endswith((".part", ".ytdl"))]
         if len(matches) != 1:
             raise RuntimeError("yt-dlp finished without producing one unambiguous audio source file.")
