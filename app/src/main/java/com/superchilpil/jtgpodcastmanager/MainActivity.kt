@@ -1,6 +1,7 @@
 package com.superchilpil.jtgpodcastmanager
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -47,6 +49,8 @@ import com.superchilpil.jtgpodcastmanager.data.DiscoveredVideo as StoredVideo
 import com.superchilpil.jtgpodcastmanager.data.EpisodeEntity
 import com.superchilpil.jtgpodcastmanager.data.EpisodeStatus
 import com.superchilpil.jtgpodcastmanager.data.PlaylistEntity
+import com.superchilpil.jtgpodcastmanager.work.EpisodeDownloadWorker
+import com.superchilpil.jtgpodcastmanager.work.WatchSyncWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,7 +99,7 @@ private fun PodcastManagerApp(app: PodcastApplication) {
             AppTab.PLAYLISTS -> PlaylistScreen(app, Modifier.padding(padding))
             AppTab.LIBRARY -> LibraryScreen(app, Modifier.padding(padding))
             AppTab.WATCH -> WatchScreen(app, Modifier.padding(padding))
-            AppTab.SETTINGS -> SettingsScreen(Modifier.padding(padding))
+            AppTab.SETTINGS -> SettingsScreen(app, Modifier.padding(padding))
         }
     }
 }
@@ -174,6 +178,7 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                         })
                         url = ""
                         reload()
+                        EpisodeDownloadWorker.enqueue(app.applicationContext)
                         message = "Added ${snapshot.title}."
                     }.onFailure { message = it.message ?: "Could not add playlist." }
                     loading = false
@@ -192,6 +197,7 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                             })
                         }
                         reload()
+                        EpisodeDownloadWorker.enqueue(app.applicationContext)
                         message = "Playlist check completed."
                     }.onFailure { message = it.message ?: "Playlist check failed." }
                     loading = false
@@ -215,6 +221,7 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                                     app.podcastRepository.reconcilePlaylist(playlist.id, snapshot.videos.map {
                                         StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
                                     })
+                                    EpisodeDownloadWorker.enqueue(app.applicationContext)
                                     message = "Updated ${playlist.title}."
                                 }.onFailure { message = it.message ?: "Playlist check failed." }
                                 reload()
@@ -246,6 +253,7 @@ private fun LibraryScreen(app: PodcastApplication, modifier: Modifier = Modifier
                         runCatching {
                             app.podcastRepository.markEpisodeManuallyDeleted(episode.videoId)
                             message = "Deleted; the watch copy is queued for the next sync."
+                            WatchSyncWorker.enqueue(app.applicationContext)
                             reload()
                         }.onFailure { message = it.message ?: "Could not delete episode." }
                     }
@@ -323,6 +331,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
                         runCatching {
                             app.watchAdbManager.connect(endpoint)
                             connected = true
+                            WatchSyncWorker.enqueue(app.applicationContext)
                             message = "Connected to ${endpoint.name}."
                         }.onFailure { message = it.message ?: "Connection failed." }
                         loading = false
@@ -344,7 +353,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
                         }) { Text("Read watch library") }
                         TextButton(enabled = !loading, onClick = {
                             scope.launch {
-                                app.watchAdbManager.disconnect()
+                                app.watchAdbManager.disconnect(forgetDevice = true)
                                 connected = false
                                 files = emptyList()
                             }
@@ -374,11 +383,26 @@ private fun EndpointCard(endpoint: WatchAdbEndpoint, actionLabel: String, onActi
 }
 
 @Composable
-private fun SettingsScreen(modifier: Modifier = Modifier) {
+private fun SettingsScreen(app: PodcastApplication, modifier: Modifier = Modifier) {
+    var automaticSync by remember {
+        mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("automatic_sync", false))
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
         Text("MP3 bitrate: 320 kbps")
-        Text("Automatic playlist checks: planned (one-hour minimum)")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Automatic synchronization", style = MaterialTheme.typography.titleMedium)
+                Text("Check public playlists and sync the watch every hour when network is available.")
+            }
+            Switch(
+                checked = automaticSync,
+                onCheckedChange = {
+                    automaticSync = it
+                    app.setAutomaticSyncEnabled(it)
+                }
+            )
+        }
         Text("Content: public YouTube videos in public playlists only")
         Text("Authentication and browser cookies: disabled")
     }
