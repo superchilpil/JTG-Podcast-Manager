@@ -8,6 +8,7 @@ import com.superchilpil.jtgpodcastmanager.data.PodcastDatabase
 import com.superchilpil.jtgpodcastmanager.data.PodcastRepository
 import com.superchilpil.jtgpodcastmanager.download.YtDlpService
 import com.superchilpil.jtgpodcastmanager.watch.WatchAdbManager
+import com.superchilpil.jtgpodcastmanager.work.AutomaticSyncScheduler
 
 class PodcastApplication : Application() {
     lateinit var database: PodcastDatabase
@@ -22,6 +23,12 @@ class PodcastApplication : Application() {
     lateinit var watchAdbManager: WatchAdbManager
         private set
 
+    fun setAutomaticSyncEnabled(enabled: Boolean) {
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("automatic_sync", enabled).apply()
+        if (enabled) AutomaticSyncScheduler.enable(applicationContext)
+        else AutomaticSyncScheduler.disable(applicationContext)
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (!Python.isStarted()) {
@@ -35,5 +42,8 @@ class PodcastApplication : Application() {
         podcastRepository = PodcastRepository(database)
         ytDlpService = YtDlpService(applicationContext)
         watchAdbManager = WatchAdbManager(applicationContext)
+        if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("automatic_sync", false)) {
+            AutomaticSyncScheduler.enable(applicationContext)
+        }
     }
 }
