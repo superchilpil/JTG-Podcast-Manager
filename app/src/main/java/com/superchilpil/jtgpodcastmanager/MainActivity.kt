@@ -346,6 +346,9 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                                             else selectedVideoIds - episode.videoId
                                         }
                                     )
+                                    episode.artworkPath?.let { path ->
+                                        AsyncImage(model = File(path), contentDescription = null, modifier = Modifier.size(44.dp))
+                                    }
                                     Column(Modifier.weight(1f).padding(top = 10.dp)) {
                                         Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title)
                                         Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall)
