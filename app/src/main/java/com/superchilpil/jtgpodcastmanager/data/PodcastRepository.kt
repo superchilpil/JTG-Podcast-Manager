@@ -178,6 +178,12 @@ class PodcastRepository(private val database: PodcastDatabase) {
         dao.setEpisodeState(videoId, status, localPath, error)
     }
 
+    suspend fun queueEpisodesForDownload(videoIds: Set<String>): Int {
+        var queued = 0
+        videoIds.forEach { queued += dao.queueEpisodeForDownload(it) }
+        return queued
+    }
+
     suspend fun markEpisodeDownloaded(videoId: String, localPath: String, artworkPath: String?, watchRelativePath: String) {
         dao.setEpisodeDownloaded(videoId, localPath, artworkPath, watchRelativePath)
     }
