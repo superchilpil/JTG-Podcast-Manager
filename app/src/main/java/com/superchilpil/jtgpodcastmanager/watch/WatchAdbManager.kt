@@ -40,7 +40,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
 
     fun stopDiscovery() = mdns.stop()
 
-    suspend fun pair(endpoint: MdnsEndpoint, pairingCode: String) {
+    suspend fun pair(endpoint: WatchAdbEndpoint, pairingCode: String) {
         require(endpoint.serviceType == WatchAdbServiceType.TLS_PAIRING) {
             "Select the pairing endpoint shown by the watch's Pair new device screen."
         }
@@ -52,7 +52,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         }
     }
 
-    suspend fun connect(endpoint: MdnsEndpoint) = operationMutex.withLock {
+    suspend fun connect(endpoint: WatchAdbEndpoint) = operationMutex.withLock {
         require(endpoint.serviceType == WatchAdbServiceType.TLS_CONNECT || endpoint.serviceType == WatchAdbServiceType.ADB) {
             "Select the watch's Wireless debugging connection endpoint."
         }
@@ -136,7 +136,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
 
     fun isConnected(): Boolean = client?.connectionCheck() == true
 
-    fun currentEndpoint(): MdnsEndpoint? = connectedEndpoint
+    fun currentEndpoint(): WatchAdbEndpoint? = connectedEndpoint
 
     override fun close() {
         runCatching { client?.close() }
