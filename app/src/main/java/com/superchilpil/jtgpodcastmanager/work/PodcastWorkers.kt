@@ -115,6 +115,7 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
                     )
                 }.getOrNull()
 
+                val playlistFolder = app.podcastRepository.playlistFolderForEpisode(episode.videoId)
                 val mp3 = app.ytDlpService.downloadMp3(
                     videoUrl = episode.webpageUrl,
                     videoId = episode.videoId,
@@ -128,7 +129,7 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
                     videoId = episode.videoId,
                     localPath = mp3.absolutePath,
                     artworkPath = artwork?.absolutePath,
-                    watchRelativePath = mp3.name
+                    watchRelativePath = "$playlistFolder/${mp3.name}"
                 )
                 completed++
             } catch (error: Exception) {
