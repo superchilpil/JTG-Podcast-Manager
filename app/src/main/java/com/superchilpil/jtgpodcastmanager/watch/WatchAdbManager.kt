@@ -35,9 +35,8 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         KadbCert.configure(
             store = OkioFilePrivateKeyStore(keyFile.absolutePath.toPath())
         )
-        // Create the persistent identity now so pairing and future reconnects
-        // always use the same ADB host key.
-        KadbCert.ensureReady()
+        // Kadb loads or creates this persistent identity lazily during pairing
+        // or connection, on the IO dispatcher.
     }
 
     fun startDiscovery() = mdns.start()
