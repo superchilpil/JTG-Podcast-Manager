@@ -62,6 +62,8 @@ import com.superchilpil.jtgpodcastmanager.data.PlaylistEntity
 import com.superchilpil.jtgpodcastmanager.work.EpisodeDownloadWorker
 import com.superchilpil.jtgpodcastmanager.work.PlaylistCheckWorker
 import com.superchilpil.jtgpodcastmanager.work.WatchSyncWorker
+import coil.compose.AsyncImage
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -421,11 +423,20 @@ private fun LibraryScreen(app: PodcastApplication, modifier: Modifier = Modifier
 @Composable
 private fun EpisodeCard(episode: EpisodeEntity, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title, style = MaterialTheme.typography.titleMedium)
-            Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium)
-            if (episode.status != EpisodeStatus.DELETED) {
-                TextButton(onClick = onDelete) { Text("Delete episode") }
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            episode.artworkPath?.let { path ->
+                AsyncImage(
+                    model = File(path),
+                    contentDescription = "Artwork for ${episode.title}",
+                    modifier = Modifier.size(64.dp)
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title, style = MaterialTheme.typography.titleMedium)
+                Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium)
+                if (episode.status != EpisodeStatus.DELETED) {
+                    TextButton(onClick = onDelete) { Text("Delete episode") }
+                }
             }
         }
     }
