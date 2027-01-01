@@ -125,6 +125,20 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         }
     }
 
+
+    suspend fun getDeviceInfo(): WatchDeviceInfo {
+        val model = runShell("getprop ro.product.model").trim().ifBlank { "Wear OS watch" }
+        val androidVersion = runShell("getprop ro.build.version.release").trim()
+        val dfOutput = runShell("df -k /sdcard")
+        val columns = dfOutput.lineSequence()
+            .map { it.trim().split(Regex("\\s+")) }
+            .lastOrNull { it.size >= 4 && it[1].toLongOrNull() != null }
+        val total = columns?.getOrNull(1)?.toLongOrNull()?.times(1024)
+        val used = columns?.getOrNull(2)?.toLongOrNull()?.times(1024)
+        val available = columns?.getOrNull(3)?.toLongOrNull()?.times(1024)
+        return WatchDeviceInfo(model, androidVersion, total, used, available)
+    }
+
     suspend fun listFiles(remoteDirectory: String): List<String> {
         requireAbsoluteRemotePath(remoteDirectory)
         val output = runShell("mkdir -p -- ${quote(remoteDirectory)} && find ${quote(remoteDirectory)} -type f -print")
@@ -187,3 +201,11 @@ class WatchAdbManager(context: Context) : AutoCloseable {
     private fun quote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
+
+data class WatchDeviceInfo(
+    val model: String,
+    val androidVersion: String,
+    val storageTotalBytes: Long?,
+    val storageUsedBytes: Long?,
+    val storageAvailableBytes: Long?
+)
