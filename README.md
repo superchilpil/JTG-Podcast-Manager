@@ -28,12 +28,14 @@ A successful playlist fetch is required before reconciling removals. A failed or
 The Android implementation is being built as separate layers:
 
 - **UI:** Native Android UI for dashboard, playlists, library, watch sync, and settings.
-- **Domain:** Platform-independent playlist reconciliation, episode state, and deletion rules ported from the Windows core.
-- **Persistence:** SQLite-backed playlist, episode, membership, settings, and pending-deletion state.
-- **Downloader:** Managed yt-dlp runtime and Android-compatible FFmpeg binaries; no Termux dependency.
-- **Watch transport:** Wireless ADB pairing, discovery, authenticated connection, shell operations, push/pull, and transfer verification.
+- **Domain:** Playlist reconciliation, episode state, and deletion rules ported from the Windows core.
+- **Persistence:** Room/SQLite-backed playlist, episode, membership, and pending-deletion state.
+- **Downloader:** Embedded Python 3.13 through Chaquopy, yt-dlp plus yt-dlp-ejs, and FFmpegKit for MP3 conversion. No Termux dependency.
+- **Watch transport:** [Kadb](https://github.com/flyfishxu/Kadb) provides Wireless ADB TLS pairing, mDNS discovery, shell operations, and file transfer without bundling the ADB executable.
 - **Sync engine:** Idempotent reconciliation, retryable transfers, and acknowledged deletion processing.
 - **Background work:** Android background scheduling and foreground transfer execution where required.
+
+Kadb is an Apache-2.0 Kotlin library which is already used by WearOS Toolbox. GeminiMan remains a workflow reference only; its ADB implementation is not being copied.
 
 ## Reference implementation
 
@@ -47,7 +49,7 @@ https://github.com/ITDev93/Geminiman-WearOS-Manager
 
 ## Development status
 
-The repository is being initialized. Features must not be described as implemented until they have working code and tests. The first milestones are the Android build foundation, domain/database port, downloader runtime, and Wireless ADB transport.
+The repository now contains an Android/Compose build foundation, a Room data model and initial playlist reconciliation layer, a Kadb-backed Wireless ADB manager, and an embedded yt-dlp/FFmpeg bridge. This is early scaffolding, not a feature-complete app: the YouTube JavaScript challenge runtime, end-to-end synchronization orchestration, background workers, complete UI, and device validation are still outstanding.
 
 ## Safety and reliability requirements
 
