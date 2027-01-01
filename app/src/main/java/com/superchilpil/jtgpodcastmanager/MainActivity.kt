@@ -299,8 +299,7 @@ private fun LibraryScreen(app: PodcastApplication, modifier: Modifier = Modifier
 private fun EpisodeCard(episode: EpisodeEntity, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(episode.title, style = MaterialTheme.typography.titleMedium)
-            episode.channelName?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title, style = MaterialTheme.typography.titleMedium)
             Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium)
             if (episode.status != EpisodeStatus.DELETED) {
                 TextButton(onClick = onDelete) { Text("Delete episode") }
