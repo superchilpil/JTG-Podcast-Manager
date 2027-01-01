@@ -22,6 +22,12 @@ This application incorporates or depends on the following third-party projects. 
 - License: The Unlicense; bundled components retain their own MIT/ISC notices.
 - Used for: YouTube JavaScript challenge solver scripts. A supported JS runtime is still required for full YouTube support.
 
+## QuickJS-ng
+- Project: https://github.com/quickjs-ng/quickjs
+- Version: v0.19.0
+- License: MIT
+- Used for: The JavaScript runtime required by yt-dlp-ejs for YouTube challenge solving.
+
 ## FFmpegKit maintained fork
 - Project: https://github.com/ffmpegkit-maintained/ffmpeg
 - Artifact: `dev.ffmpegkit-maintained:ffmpeg-kit-full`
