@@ -18,9 +18,7 @@ class PodcastRepository(private val database: PodcastDatabase) {
     suspend fun episodes(): List<EpisodeEntity> = dao.getAllEpisodes()
     suspend fun episodes(playlistId: Long): List<EpisodeEntity> = dao.getEpisodesForPlaylist(playlistId)
     suspend fun pendingDeletions(): List<PendingWatchDeletionEntity> = dao.getPendingWatchDeletions()
-    suspend fun downloadCandidates(): List<EpisodeEntity> = dao.getAllEpisodes().filter {
-        !it.manuallyDeleted && it.status in setOf(EpisodeStatus.DISCOVERED, EpisodeStatus.QUEUED, EpisodeStatus.DOWNLOADING, EpisodeStatus.FAILED)
-    }
+    suspend fun downloadCandidates(): List<EpisodeEntity> = dao.getDownloadCandidates()
 
     suspend fun addPlaylist(url: String, title: String): Long {
         require(url.startsWith("https://www.youtube.com/") || url.startsWith("https://youtube.com/")) {
