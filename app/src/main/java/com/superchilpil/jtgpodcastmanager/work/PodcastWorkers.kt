@@ -92,7 +92,7 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
                     videoUrl = episode.webpageUrl,
                     videoId = episode.videoId,
                     outputDirectory = audioDirectory,
-                    bitrateKbps = 320,
+                    bitrateKbps = app.mp3BitrateKbps(),
                     artwork = artwork,
                     title = episode.title,
                     channel = episode.channelName
