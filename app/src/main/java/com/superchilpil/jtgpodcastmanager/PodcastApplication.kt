@@ -38,7 +38,7 @@ class PodcastApplication : Application() {
             applicationContext,
             PodcastDatabase::class.java,
             "podcast-library.db"
-        ).build()
+        ).addMigrations(PodcastDatabase.MIGRATION_1_2).build()
         podcastRepository = PodcastRepository(database)
         ytDlpService = YtDlpService(applicationContext)
         watchAdbManager = WatchAdbManager(applicationContext)
