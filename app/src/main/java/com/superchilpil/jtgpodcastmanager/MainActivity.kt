@@ -321,7 +321,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
             }
             item { Text("Connection endpoints", style = MaterialTheme.typography.titleMedium) }
             items(discovery.connectDevices.filter {
-                it.serviceType == WatchAdbServiceType.TLS_CONNECT || it.serviceType == WatchAdbServiceType.ADB
+                it.serviceType == WatchAdbServiceType.TLS_CONNECT
             }, key = { "${it.host}:${it.port}" }) { endpoint ->
                 EndpointCard(endpoint, "Connect") {
                     scope.launch {
