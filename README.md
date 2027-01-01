@@ -49,7 +49,7 @@ https://github.com/ITDev93/Geminiman-WearOS-Manager
 
 ## Development status
 
-The repository now contains a native Android dashboard, playlist and library screens, Room persistence, transactional playlist reconciliation and deletion tracking, a Kadb-backed TLS Wireless ADB manager with Android NSD discovery and saved-device reconnection, an embedded yt-dlp/QuickJS/FFmpeg pipeline, and opt-in WorkManager jobs with a configurable one-to-168-hour playlist interval, selectable MP3 bitrates, and watch model/storage reporting. This is still an early port: physical Pixel Watch validation, integration testing with the Wear OS media player, remaining Windows feature parity, Android release packaging, and update delivery remain outstanding.
+The repository now contains a native Android dashboard, playlist and library screens, Room persistence, transactional playlist reconciliation and deletion tracking, a Kadb-backed TLS Wireless ADB manager with Android NSD discovery and saved-device reconnection, an embedded yt-dlp/QuickJS/FFmpeg pipeline, and opt-in WorkManager jobs with a configurable one-to-168-hour playlist interval, foreground progress/completion notifications, selectable MP3 bitrates, and watch model/storage reporting. This is still an early port: physical Pixel Watch validation, integration testing with the Wear OS media player, remaining Windows feature parity, Android release packaging, and update delivery remain outstanding.
 
 ## Safety and reliability requirements
 
