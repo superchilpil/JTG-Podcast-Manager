@@ -35,6 +35,37 @@ class PodcastRepository(private val database: PodcastDatabase) {
         return dao.upsertPlaylist(PlaylistEntity(url = url, title = title))
     }
 
+
+    suspend fun removePlaylist(playlistId: Long, watchRoot: String = "/sdcard/Music/Podcasts"): List<PendingWatchDeletionEntity> =
+        database.withTransaction {
+            val episodesInPlaylist = dao.getEpisodesForPlaylist(playlistId)
+            dao.deletePlaylist(playlistId)
+            val queued = mutableListOf<PendingWatchDeletionEntity>()
+            episodesInPlaylist.forEach { episode ->
+                if (dao.membershipCount(episode.videoId) == 0) {
+                    listOfNotNull(episode.localFilePath, episode.artworkPath).forEach { path ->
+                        val file = File(path)
+                        if (file.exists() && !file.delete()) {
+                            throw IOException("Could not remove local episode file: $path")
+                        }
+                    }
+                    val relative = episode.watchRelativePath
+                    if (!relative.isNullOrBlank()) {
+                        val deletion = PendingWatchDeletionEntity(
+                            remotePath = joinRemotePath(watchRoot, relative),
+                            videoId = episode.videoId,
+                            localPath = episode.localFilePath,
+                            queuedAt = System.currentTimeMillis()
+                        )
+                        dao.queueWatchDeletion(deletion)
+                        queued += deletion
+                    }
+                    dao.deleteEpisode(episode.videoId)
+                }
+            }
+            queued
+        }
+
     suspend fun setPlaylistEnabled(playlist: PlaylistEntity, enabled: Boolean) {
         dao.upsertPlaylist(playlist.copy(enabled = enabled))
     }
