@@ -57,7 +57,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
     }
 
     suspend fun connect(endpoint: WatchAdbEndpoint) = operationMutex.withLock {
-        require(endpoint.serviceType == WatchAdbServiceType.TLS_CONNECT || endpoint.serviceType == WatchAdbServiceType.ADB) {
+        require(endpoint.serviceType == WatchAdbServiceType.TLS_CONNECT) {
             "Select the watch's Wireless debugging connection endpoint."
         }
         withContext(Dispatchers.IO) {
