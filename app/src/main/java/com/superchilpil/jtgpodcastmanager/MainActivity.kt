@@ -110,26 +110,39 @@ private fun PodcastManagerApp(app: PodcastApplication) {
 private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifier, navigate: (AppTab) -> Unit) {
     var playlistCount by remember { mutableStateOf(0) }
     var episodeCount by remember { mutableStateOf(0) }
+    var watchInfo by remember { mutableStateOf<WatchDeviceInfo?>(null) }
     var automaticSync by remember {
         mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("automatic_sync", false))
     }
     LaunchedEffect(Unit) {
         playlistCount = app.podcastRepository.playlists().size
         episodeCount = app.podcastRepository.episodes().size
+        if (app.watchAdbManager.isConnected()) {
+            watchInfo = runCatching { app.watchAdbManager.getDeviceInfo() }.getOrNull()
+        }
     }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("JTG Podcast Manager", style = MaterialTheme.typography.headlineMedium)
         Text("Your phone is the central podcast manager.")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Watch status", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (app.watchAdbManager.isConnected()) "Connected over Wireless ADB" else "Disconnected",
+                    color = if (app.watchAdbManager.isConnected()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                watchInfo?.let { info ->
+                    Text(info.model)
+                    if (info.storageTotalBytes != null && info.storageAvailableBytes != null) {
+                        Text("${formatBytes(info.storageAvailableBytes)} free of ${formatBytes(info.storageTotalBytes)}")
+                    }
+                }
+                Button(onClick = { navigate(AppTab.WATCH) }) { Text("Manage watch connection") }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard("Playlists", playlistCount.toString(), Modifier.weight(1f))
             MetricCard("Episodes", episodeCount.toString(), Modifier.weight(1f))
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Watch connection", style = MaterialTheme.typography.titleMedium)
-                Text(if (app.watchAdbManager.isConnected()) "Connected over Wireless ADB" else "Not connected")
-                Button(onClick = { navigate(AppTab.WATCH) }) { Text("Manage watch") }
-            }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
