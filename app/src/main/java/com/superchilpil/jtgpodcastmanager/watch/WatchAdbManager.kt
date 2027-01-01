@@ -129,15 +129,17 @@ class WatchAdbManager(context: Context) : AutoCloseable {
 
     suspend fun getDeviceInfo(): WatchDeviceInfo {
         val model = runShell("getprop ro.product.model").trim().ifBlank { "Wear OS watch" }
+        // Persist the identity as soon as the connection is proven. Optional
+        // storage queries must not make a paired watch appear unpaired.
+        preferences.edit().putString("watch_model", model).apply()
         val androidVersion = runShell("getprop ro.build.version.release").trim()
-        val dfOutput = runShell("df -k /sdcard")
+        val dfOutput = runCatching { runShell("df -k /sdcard") }.getOrDefault("")
         val columns = dfOutput.lineSequence()
             .map { it.trim().split(Regex("\\s+")) }
             .lastOrNull { it.size >= 4 && it[1].toLongOrNull() != null }
         val total = columns?.getOrNull(1)?.toLongOrNull()?.times(1024)
         val used = columns?.getOrNull(2)?.toLongOrNull()?.times(1024)
         val available = columns?.getOrNull(3)?.toLongOrNull()?.times(1024)
-        preferences.edit().putString("watch_model", model).apply()
         return WatchDeviceInfo(model, androidVersion, total, used, available)
     }
 
