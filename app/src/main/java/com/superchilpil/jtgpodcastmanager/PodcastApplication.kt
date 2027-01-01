@@ -9,8 +9,14 @@ import com.superchilpil.jtgpodcastmanager.data.PodcastRepository
 import com.superchilpil.jtgpodcastmanager.download.YtDlpService
 import com.superchilpil.jtgpodcastmanager.watch.WatchAdbManager
 import com.superchilpil.jtgpodcastmanager.work.AutomaticSyncScheduler
+import com.superchilpil.jtgpodcastmanager.work.WatchSyncWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class PodcastApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     lateinit var database: PodcastDatabase
         private set
 
@@ -42,6 +48,11 @@ class PodcastApplication : Application() {
         podcastRepository = PodcastRepository(database)
         ytDlpService = YtDlpService(applicationContext)
         watchAdbManager = WatchAdbManager(applicationContext)
+        applicationScope.launch {
+            if (watchAdbManager.reconnectLastKnown()) {
+                WatchSyncWorker.enqueue(applicationContext)
+            }
+        }
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("automatic_sync", false)) {
             AutomaticSyncScheduler.enable(applicationContext)
         }
