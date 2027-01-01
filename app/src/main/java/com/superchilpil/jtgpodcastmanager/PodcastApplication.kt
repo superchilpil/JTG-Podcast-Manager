@@ -38,6 +38,16 @@ class PodcastApplication : Application() {
         ) else AutomaticSyncScheduler.disable(applicationContext)
     }
 
+    fun mp3BitrateKbps(): Int {
+        val value = getSharedPreferences("settings", MODE_PRIVATE).getInt("mp3_bitrate_kbps", 320)
+        return if (value in setOf(128, 192, 256, 320)) value else 320
+    }
+
+    fun setMp3BitrateKbps(value: Int) {
+        require(value in setOf(128, 192, 256, 320))
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putInt("mp3_bitrate_kbps", value).apply()
+    }
+
     fun setCheckIntervalHours(hours: Int) {
         val safeHours = hours.coerceIn(1, 168)
         val preferences = getSharedPreferences("settings", MODE_PRIVATE)
