@@ -22,6 +22,7 @@ for ABI in arm64-v8a x86_64; do
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM=android-26 \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384 \
     -DQJS_BUILD_LIBC=ON \
     -DQJS_BUILD_EXAMPLES=OFF \
     -DQJS_BUILD_WERROR=OFF
