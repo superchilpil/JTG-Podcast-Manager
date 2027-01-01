@@ -42,20 +42,34 @@ class PlaylistCheckWorker(context: Context, parameters: WorkerParameters) :
     override suspend fun doWork(): Result {
         val app = applicationContext as PodcastApplication
         val playlists = app.podcastRepository.playlists().filter { it.enabled }
-        for (playlist in playlists) {
+        if (playlists.isEmpty()) return Result.success()
+        setForeground(PodcastNotifications.foregroundInfo(
+            applicationContext, "Checking YouTube playlists", "Preparing playlist checks",
+            PodcastNotifications.PLAYLIST_ID, 0, playlists.size
+        ))
+        var checked = 0
+        var discovered = 0
+        for ((index, playlist) in playlists.withIndex()) {
+            setForeground(PodcastNotifications.foregroundInfo(
+                applicationContext, "Checking YouTube playlists", playlist.title,
+                PodcastNotifications.PLAYLIST_ID, index, playlists.size
+            ))
             try {
                 val snapshot = app.ytDlpService.getPlaylistSnapshot(playlist.url)
-                app.podcastRepository.reconcilePlaylist(
+                val result = app.podcastRepository.reconcilePlaylist(
                     playlist.id,
                     snapshot.videos.map {
                         StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
                     }
                 )
+                discovered += result.newlyDiscovered
+                checked++
             } catch (_: Exception) {
                 // A failed or partial fetch is deliberately not reconciled:
                 // it must never be interpreted as playlist removals.
             }
         }
+        PodcastNotifications.show(applicationContext, "Playlist check complete", "$checked playlist(s) checked; $discovered new episode(s).", PodcastNotifications.PLAYLIST_ID)
         EpisodeDownloadWorker.enqueue(applicationContext)
         return Result.success()
     }
@@ -71,13 +85,22 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
             WatchSyncWorker.enqueue(applicationContext)
             return Result.success()
         }
+        setForeground(PodcastNotifications.foregroundInfo(
+            applicationContext, "Downloading podcasts", "Preparing ${candidates.size} episode(s)",
+            PodcastNotifications.DOWNLOAD_ID, 0, candidates.size
+        ))
 
         val musicRoot = app.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: app.filesDir
         val audioDirectory = File(musicRoot, "Podcasts")
         val artworkDirectory = File(audioDirectory, "Artwork")
         var failed = false
+        var completed = 0
 
-        for (episode in candidates) {
+        for ((index, episode) in candidates.withIndex()) {
+            setForeground(PodcastNotifications.foregroundInfo(
+                applicationContext, "Downloading podcasts", episode.title,
+                PodcastNotifications.DOWNLOAD_ID, index, candidates.size
+            ))
             try {
                 app.podcastRepository.updateEpisodeState(
                     episode.videoId, EpisodeStatus.DOWNLOADING, null
@@ -103,6 +126,7 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
                     artworkPath = artwork?.absolutePath,
                     watchRelativePath = mp3.name
                 )
+                completed++
             } catch (error: Exception) {
                 app.podcastRepository.updateEpisodeState(
                     episode.videoId,
@@ -115,6 +139,12 @@ class EpisodeDownloadWorker(context: Context, parameters: WorkerParameters) :
         }
 
         WatchSyncWorker.enqueue(applicationContext)
+        PodcastNotifications.show(
+            applicationContext,
+            if (failed) "Some downloads need retry" else "Podcast downloads complete",
+            "$completed of ${candidates.size} episode(s) downloaded.",
+            PodcastNotifications.DOWNLOAD_ID
+        )
         return if (failed) Result.retry() else Result.success()
     }
 
@@ -140,11 +170,20 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
         val app = applicationContext as PodcastApplication
         val adb = app.watchAdbManager
         try {
+            setForeground(PodcastNotifications.foregroundInfo(
+                applicationContext, "Synchronizing watch", "Connecting to Wear OS watch",
+                PodcastNotifications.WATCH_ID
+            ))
             if (!adb.isConnected() && !adb.reconnectLastKnown()) return Result.success()
 
             // Process removals first. The queue item is only acknowledged after
             // the remote path is confirmed absent.
-            for (deletion in app.podcastRepository.pendingDeletions()) {
+            val deletions = app.podcastRepository.pendingDeletions()
+            for ((index, deletion) in deletions.withIndex()) {
+                setForeground(PodcastNotifications.foregroundInfo(
+                    applicationContext, "Synchronizing watch", "Removing ${deletion.videoId}",
+                    PodcastNotifications.WATCH_ID, index, deletions.size
+                ))
                 adb.deleteRemoteFile(deletion.remotePath)
                 app.podcastRepository.acknowledgeWatchDeletion(deletion.remotePath)
             }
@@ -152,7 +191,12 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
             val episodes = app.podcastRepository.episodes().filter {
                 it.status == EpisodeStatus.DOWNLOADED || it.status == EpisodeStatus.WATCH_SYNCED
             }
-            for (episode in episodes) {
+            var transferred = 0
+            for ((index, episode) in episodes.withIndex()) {
+                setForeground(PodcastNotifications.foregroundInfo(
+                    applicationContext, "Synchronizing watch", episode.title,
+                    PodcastNotifications.WATCH_ID, index, episodes.size
+                ))
                 val localPath = episode.localFilePath ?: continue
                 val relativePath = episode.watchRelativePath ?: continue
                 val localFile = File(localPath)
@@ -164,9 +208,12 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
                     adb.pushFile(localFile, remotePath)
                 }
                 app.podcastRepository.markEpisodeWatchSynced(episode.videoId)
+                transferred++
             }
+            PodcastNotifications.show(applicationContext, "Watch synchronization complete", "$transferred episode(s) checked on the watch.", PodcastNotifications.WATCH_ID)
             return Result.success()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            PodcastNotifications.show(applicationContext, "Watch synchronization needs retry", error.message ?: "The watch could not be synchronized.", PodcastNotifications.WATCH_ID)
             // Pending deletion rows and unsynchronized episode states remain
             // persisted, so a retry can safely resume.
             return Result.retry()
