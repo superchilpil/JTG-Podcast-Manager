@@ -1,5 +1,6 @@
 package com.superchilpil.jtgpodcastmanager.download
 
+import android.content.Context
 import com.chaquo.python.Python
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
@@ -27,13 +28,15 @@ data class DiscoveredVideo(
  * Runs yt-dlp inside the app's embedded Python runtime.
  * FFmpegKit converts the downloaded audio source to the final MP3.
  */
-class YtDlpService {
+class YtDlpService(context: Context) {
+    private val quickJs = QuickJsRuntimeInstaller(context)
     private val module
         get() = Python.getInstance().getModule("downloader")
 
     suspend fun getPlaylistSnapshot(url: String): PlaylistSnapshot = withContext(Dispatchers.IO) {
         require(url.startsWith("https://")) { "Playlist URLs must use HTTPS." }
-        val json = module.callAttr("get_playlist_snapshot", url).toString()
+        val runtime = quickJs.ensureInstalled()
+        val json = module.callAttr("get_playlist_snapshot", url, runtime.absolutePath).toString()
         val root = JSONObject(json)
         val videosJson = root.getJSONArray("videos")
         val videos = buildList {
@@ -65,10 +68,12 @@ class YtDlpService {
         require(videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))) { "Invalid YouTube video ID." }
         outputDirectory.mkdirs()
 
+        val runtime = quickJs.ensureInstalled()
         val sourcePath = module.callAttr(
             "download_audio_source",
             videoUrl,
-            outputDirectory.absolutePath
+            outputDirectory.absolutePath,
+            runtime.absolutePath
         ).toString()
         val source = File(sourcePath)
         if (!source.isFile || source.length() == 0L) {
@@ -104,10 +109,12 @@ class YtDlpService {
         outputDirectory: File
     ): File = withContext(Dispatchers.IO) {
         outputDirectory.mkdirs()
+        val runtime = quickJs.ensureInstalled()
         val sourcePath = module.callAttr(
             "download_thumbnail_source",
             videoUrl,
-            outputDirectory.absolutePath
+            outputDirectory.absolutePath,
+            runtime.absolutePath
         ).toString()
         val source = File(sourcePath)
         if (!source.isFile || source.length() == 0L) {
