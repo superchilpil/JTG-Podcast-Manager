@@ -24,6 +24,11 @@ class PodcastRepository(private val database: PodcastDatabase) {
             "Only YouTube playlist URLs are supported."
         }
         require(url.contains("list=")) { "The URL does not contain a YouTube playlist ID." }
+        val existing = dao.getPlaylists().firstOrNull { it.url == url }
+        if (existing != null) {
+            dao.upsertPlaylist(existing.copy(title = title, enabled = true))
+            return existing.id
+        }
         return dao.upsertPlaylist(PlaylistEntity(url = url, title = title))
     }
 
