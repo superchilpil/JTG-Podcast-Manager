@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Watch
@@ -146,7 +147,6 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
     }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("JTG Podcast Manager", style = MaterialTheme.typography.headlineMedium)
-        Text("Your phone is the central podcast manager.")
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Watch status", style = MaterialTheme.typography.titleMedium)
@@ -451,6 +451,8 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
     val scope = rememberCoroutineScope()
     val discovery by app.watchAdbManager.discoveryState.collectAsState()
     var pairingCode by remember { mutableStateOf("") }
+    var pairingMode by remember { mutableStateOf(false) }
+    var activeEndpoint by remember { mutableStateOf(app.watchAdbManager.currentEndpoint()) }
     var connected by remember { mutableStateOf(app.watchAdbManager.isConnected()) }
     var files by remember { mutableStateOf(emptyList<String>()) }
     var deviceInfo by remember { mutableStateOf<WatchDeviceInfo?>(null) }
@@ -468,16 +470,30 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
             Button(onClick = { app.watchAdbManager.startDiscovery() }) { Text("Discover watch") }
             TextButton(onClick = { app.watchAdbManager.stopDiscovery(); files = emptyList() }) { Text("Stop") }
         }
-        Text("Pairing endpoints", style = MaterialTheme.typography.titleMedium)
-        if (discovery.pairDevices.isEmpty()) {
-            Text("On the watch, open Developer options → Wireless debugging → Pair new device.")
+        if (pairingMode) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pair a new watch", style = MaterialTheme.typography.titleMedium)
+                    Text("On the watch, open Developer options → Wireless debugging → Pair new device.")
+                    OutlinedTextField(
+                        value = pairingCode,
+                        onValueChange = { pairingCode = it.filter(Char::isDigit).take(6) },
+                        label = { Text("Six-digit pairing code") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(onClick = { pairingMode = false; pairingCode = "" }) { Text("Cancel") }
+                }
+            }
+        } else {
+            TextButton(onClick = {
+                pairingMode = true
+                pairingCode = ""
+                app.watchAdbManager.startDiscovery()
+            }) { Text("Pair a new watch") }
         }
-        OutlinedTextField(
-            value = pairingCode, onValueChange = { pairingCode = it.filter(Char::isDigit).take(6) },
-            label = { Text("Six-digit pairing code") }, singleLine = true
-        )
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(discovery.pairDevices, key = { "${it.host}:${it.port}" }) { endpoint ->
+            if (pairingMode) items(discovery.pairDevices, key = { "pair-${it.host}:${it.port}" }) { endpoint ->
                 EndpointCard(endpoint, "Pair") {
                     scope.launch {
                         loading = true
@@ -485,6 +501,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
                         runCatching {
                             app.watchAdbManager.pair(endpoint, pairingCode)
                             pairingCode = ""
+                            pairingMode = false
                             message = "Paired. Refreshing connection endpoints."
                             app.watchAdbManager.stopDiscovery()
                             delay(500)
@@ -497,13 +514,15 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
             item { Text("Connection endpoints", style = MaterialTheme.typography.titleMedium) }
             items(discovery.connectDevices.filter {
                 it.serviceType == WatchAdbServiceType.TLS_CONNECT
-            }, key = { "${it.host}:${it.port}" }) { endpoint ->
-                EndpointCard(endpoint, "Connect") {
+            }, key = { "connect-${it.host}:${it.port}" }) { endpoint ->
+                val endpointConnected = connected && activeEndpoint?.let { it.host == endpoint.host && it.port == endpoint.port } == true
+                EndpointCard(endpoint, if (endpointConnected) "Connected" else "Connect", actionEnabled = !endpointConnected && !loading) {
                     scope.launch {
                         loading = true
                         message = null
                         runCatching {
                             app.watchAdbManager.connect(endpoint)
+                            activeEndpoint = endpoint
                             connected = true
                             WatchSyncWorker.enqueue(app.applicationContext)
                             message = "Connected to ${endpoint.name}."
@@ -542,13 +561,16 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
                             scope.launch {
                                 app.watchAdbManager.disconnect(forgetDevice = true)
                                 connected = false
+                                activeEndpoint = null
                                 files = emptyList()
                                 deviceInfo = null
                             }
                         }) { Text("Disconnect") }
                     }
                 }
-                items(files) { path -> Text(path, style = MaterialTheme.typography.bodySmall) }
+                items(files, key = { it }) { path ->
+                    WatchFileRow(displayWatchPath(path))
+                }
             }
         }
         if (loading) CircularProgressIndicator()
@@ -557,7 +579,7 @@ private fun WatchScreen(app: PodcastApplication, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun EndpointCard(endpoint: WatchAdbEndpoint, actionLabel: String, onAction: () -> Unit) {
+private fun EndpointCard(endpoint: WatchAdbEndpoint, actionLabel: String, actionEnabled: Boolean = true, onAction: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
@@ -565,9 +587,32 @@ private fun EndpointCard(endpoint: WatchAdbEndpoint, actionLabel: String, onActi
                 Text("${endpoint.host}:${endpoint.port}", style = MaterialTheme.typography.bodySmall)
                 Text(endpoint.serviceType.name, style = MaterialTheme.typography.labelSmall)
             }
-            Button(onClick = onAction) { Text(actionLabel) }
+            Button(enabled = actionEnabled, onClick = onAction) { Text(actionLabel) }
         }
     }
+}
+
+
+@Composable
+private fun WatchFileRow(displayPath: String) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Default.MusicNote, contentDescription = "MP3 audio file", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(displayPath.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall)
+                Text(displayPath, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun displayWatchPath(path: String): String {
+    val marker = "/Watch Podcasts/"
+    val markerIndex = path.indexOf(marker)
+    if (markerIndex >= 0) return path.substring(markerIndex)
+    val legacyRoot = "/sdcard/Music/Podcasts"
+    if (path.startsWith(legacyRoot)) return "/Watch Podcasts" + path.removePrefix(legacyRoot)
+    return "/Watch Podcasts/" + path.substringAfterLast('/')
 }
 
 @Composable
