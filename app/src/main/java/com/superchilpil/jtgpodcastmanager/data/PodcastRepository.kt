@@ -194,6 +194,10 @@ class PodcastRepository(private val database: PodcastDatabase) {
         dao.markEpisodeWatchSynced(videoId)
     }
 
+    suspend fun updateWatchRelativePath(videoId: String, relativePath: String) {
+        dao.setWatchRelativePath(videoId, relativePath)
+    }
+
     suspend fun acknowledgeWatchDeletion(remotePath: String) {
         dao.resolveWatchDeletion(remotePath)
     }
