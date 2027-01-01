@@ -71,8 +71,11 @@ interface PodcastDao {
     @Query("DELETE FROM pending_watch_deletions WHERE remotePath = :remotePath")
     suspend fun resolveWatchDeletion(remotePath: String)
 
-    @Query("SELECT DISTINCT e.* FROM episodes e INNER JOIN playlist_memberships m ON m.videoId = e.videoId INNER JOIN playlists p ON p.id = m.playlistId WHERE p.enabled = 1 AND e.manuallyDeleted = 0 AND e.status IN ('DISCOVERED', 'QUEUED', 'DOWNLOADING', 'FAILED')")
+    @Query("SELECT DISTINCT e.* FROM episodes e INNER JOIN playlist_memberships m ON m.videoId = e.videoId INNER JOIN playlists p ON p.id = m.playlistId WHERE e.manuallyDeleted = 0 AND (e.status IN ('QUEUED', 'DOWNLOADING') OR (p.enabled = 1 AND e.status IN ('DISCOVERED', 'FAILED')))")
     suspend fun getDownloadCandidates(): List<EpisodeEntity>
+
+    @Query("UPDATE episodes SET status = 'QUEUED', lastError = NULL WHERE videoId = :videoId AND manuallyDeleted = 0 AND status IN ('DISCOVERED', 'FAILED', 'QUEUED')")
+    suspend fun queueEpisodeForDownload(videoId: String): Int
 
     @Query("SELECT COUNT(*) FROM playlists")
     suspend fun playlistCount(): Int
