@@ -65,7 +65,7 @@ jobs:
           fi
 
           TAG="v$VERSION"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
+          if [[ "$CREATE_TAG" == "true" ]] && git rev-parse "$TAG" >/dev/null 2>&1; then
             echo "Tag $TAG already exists. Choose another version." >&2
             exit 1
           fi
