@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -185,6 +186,9 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
     var playlists by remember { mutableStateOf(emptyList<PlaylistEntity>()) }
+    var expandedPlaylistId by remember { mutableStateOf<Long?>(null) }
+    var expandedEpisodes by remember { mutableStateOf(emptyList<EpisodeEntity>()) }
+    var selectedVideoIds by remember { mutableStateOf(emptySet<String>()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     suspend fun reload() { playlists = app.podcastRepository.playlists() }
@@ -245,21 +249,74 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                         Text(playlist.title, style = MaterialTheme.typography.titleMedium)
                         Text(playlist.url, style = MaterialTheme.typography.bodySmall)
                         Text(if (playlist.enabled) "Enabled" else "Paused")
-                        TextButton(enabled = !loading, onClick = {
-                            scope.launch {
-                                loading = true
-                                runCatching {
-                                    val snapshot = app.ytDlpService.getPlaylistSnapshot(playlist.url)
-                                    app.podcastRepository.reconcilePlaylist(playlist.id, snapshot.videos.map {
-                                        StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
-                                    })
-                                    EpisodeDownloadWorker.enqueue(app.applicationContext)
-                                    message = "Updated ${playlist.title}."
-                                }.onFailure { message = it.message ?: "Playlist check failed." }
-                                reload()
-                                loading = false
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(enabled = !loading, onClick = {
+                                scope.launch {
+                                    loading = true
+                                    runCatching {
+                                        val snapshot = app.ytDlpService.getPlaylistSnapshot(playlist.url)
+                                        app.podcastRepository.reconcilePlaylist(playlist.id, snapshot.videos.map {
+                                            StoredVideo(it.videoId, it.title, it.channelName, it.webpageUrl, it.publishedAt)
+                                        })
+                                        EpisodeDownloadWorker.enqueue(app.applicationContext)
+                                        message = "Updated ${playlist.title}."
+                                    }.onFailure { message = it.message ?: "Playlist check failed." }
+                                    reload()
+                                    if (expandedPlaylistId == playlist.id) {
+                                        expandedEpisodes = app.podcastRepository.episodes(playlist.id)
+                                    }
+                                    loading = false
+                                }
+                            }) { Text("Refresh") }
+                            TextButton(enabled = !loading, onClick = {
+                                scope.launch {
+                                    if (expandedPlaylistId == playlist.id) {
+                                        expandedPlaylistId = null
+                                        expandedEpisodes = emptyList()
+                                        selectedVideoIds = emptySet()
+                                    } else {
+                                        expandedPlaylistId = playlist.id
+                                        selectedVideoIds = emptySet()
+                                        expandedEpisodes = app.podcastRepository.episodes(playlist.id)
+                                    }
+                                }
+                            }) { Text(if (expandedPlaylistId == playlist.id) "Hide episodes" else "Episodes") }
+                        }
+                        if (expandedPlaylistId == playlist.id) {
+                            Text("${expandedEpisodes.size} episodes", style = MaterialTheme.typography.labelMedium)
+                            expandedEpisodes.forEach { episode ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Checkbox(
+                                        checked = episode.videoId in selectedVideoIds,
+                                        enabled = episode.status != EpisodeStatus.DELETED,
+                                        onCheckedChange = { checked ->
+                                            selectedVideoIds = if (checked) selectedVideoIds + episode.videoId
+                                            else selectedVideoIds - episode.videoId
+                                        }
+                                    )
+                                    Column(Modifier.weight(1f).padding(top = 10.dp)) {
+                                        Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title)
+                                        Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
-                        }) { Text("Refresh playlist") }
+                            Button(
+                                enabled = !loading && selectedVideoIds.isNotEmpty(),
+                                onClick = {
+                                    scope.launch {
+                                        loading = true
+                                        runCatching {
+                                            selectedVideoIds.forEach { app.podcastRepository.markEpisodeManuallyDeleted(it) }
+                                            WatchSyncWorker.enqueue(app.applicationContext)
+                                            expandedEpisodes = app.podcastRepository.episodes(playlist.id)
+                                            selectedVideoIds = emptySet()
+                                            message = "Selected episodes deleted and watch removals queued."
+                                        }.onFailure { message = it.message ?: "Could not delete selected episodes." }
+                                        loading = false
+                                    }
+                                }
+                            ) { Text("Delete selected (${selectedVideoIds.size})") }
+                        }
                     }
                 }
             }
