@@ -78,8 +78,8 @@ chaquopy {
     defaultConfig {
         version = "3.13"
         pip {
-            install("yt-dlp")
-            install("yt-dlp-ejs")
+            install("yt-dlp==2026.12.12")
+            install("yt-dlp-ejs==0.9.0")
         }
     }
 }
