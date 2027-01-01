@@ -6,6 +6,7 @@ import com.chaquo.python.android.AndroidPlatform
 import androidx.room.Room
 import com.superchilpil.jtgpodcastmanager.data.PodcastDatabase
 import com.superchilpil.jtgpodcastmanager.data.PodcastRepository
+import com.superchilpil.jtgpodcastmanager.download.YtDlpService
 import com.superchilpil.jtgpodcastmanager.watch.WatchAdbManager
 
 class PodcastApplication : Application() {
@@ -13,6 +14,9 @@ class PodcastApplication : Application() {
         private set
 
     lateinit var podcastRepository: PodcastRepository
+        private set
+
+    lateinit var ytDlpService: YtDlpService
         private set
 
     lateinit var watchAdbManager: WatchAdbManager
@@ -29,6 +33,7 @@ class PodcastApplication : Application() {
             "podcast-library.db"
         ).build()
         podcastRepository = PodcastRepository(database)
+        ytDlpService = YtDlpService()
         watchAdbManager = WatchAdbManager(applicationContext)
     }
 }
