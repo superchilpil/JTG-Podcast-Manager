@@ -1,0 +1,64 @@
+# JTG Podcast Manager
+
+Android replacement for the Windows Pixel Watch Podcast Manager. The Android phone is the primary manager; Wear OS watches are synchronized over Wireless ADB.
+
+## Project goals
+
+Recreate the Windows application's established behavior on Android:
+
+- Manage multiple public YouTube playlists.
+- Discover public videos without YouTube sign-in, browser cookies, or authentication.
+- Download audio with yt-dlp and convert it to MP3 using FFmpeg (320 kbps by default).
+- Maintain a local SQLite library with stable YouTube video IDs and playlist membership.
+- Mirror tracked playlist membership, preserving episodes still present in another tracked playlist.
+- Queue watch-side deletions when episodes are removed from every tracked playlist or manually deleted.
+- Synchronize additions, metadata, artwork, and deletions to Wear OS over Wireless ADB.
+- Automatically reconnect and reconcile the watch when it becomes reachable.
+- Offer opt-in background playlist checks and automatic watch updates (one-hour minimum interval).
+- Support the Pixel Watch 5 while keeping the ADB layer device-agnostic.
+
+## Content and authentication policy
+
+Only **public YouTube videos in public YouTube playlists** are supported. Private and unlisted content is out of scope. The application must not request YouTube credentials, use browser cookies, or prompt for authentication. If content cannot be accessed anonymously, report it as unavailable and do not attempt an authenticated fallback.
+
+A successful playlist fetch is required before reconciling removals. A failed or partial fetch must never cause local episodes or watch files to be deleted.
+
+## Architecture
+
+The Android implementation is being built as separate layers:
+
+- **UI:** Native Android UI for dashboard, playlists, library, watch sync, and settings.
+- **Domain:** Platform-independent playlist reconciliation, episode state, and deletion rules ported from the Windows core.
+- **Persistence:** SQLite-backed playlist, episode, membership, settings, and pending-deletion state.
+- **Downloader:** Managed yt-dlp runtime and Android-compatible FFmpeg binaries; no Termux dependency.
+- **Watch transport:** Wireless ADB pairing, discovery, authenticated connection, shell operations, push/pull, and transfer verification.
+- **Sync engine:** Idempotent reconciliation, retryable transfers, and acknowledged deletion processing.
+- **Background work:** Android background scheduling and foreground transfer execution where required.
+
+## Reference implementation
+
+The existing Windows application is the behavioral reference:
+https://github.com/superchilpil/Pixel-Watch-Podcast-Manager
+
+Its portable business rules and data model should be ported where practical. Windows-specific WPF UI, process paths, tool bootstrapping, and filesystem APIs must be replaced with Android implementations.
+
+GeminiMan WearOS Manager is a behavioral reference for Wireless ADB workflows. Its public repository is documentation-only; do not assume its application source or ADB implementation is reusable:
+https://github.com/ITDev93/Geminiman-WearOS-Manager
+
+## Development status
+
+The repository is being initialized. Features must not be described as implemented until they have working code and tests. The first milestones are the Android build foundation, domain/database port, downloader runtime, and Wireless ADB transport.
+
+## Safety and reliability requirements
+
+- Never infer playlist removal from a failed, blocked, empty-error, or incomplete fetch.
+- Never clear a pending watch deletion until the remote deletion is verified or the remote file is confirmed absent.
+- Never mark a transfer complete until remote size verification succeeds.
+- Use argument-safe process execution and correctly quote remote paths containing spaces, Unicode, or shell metacharacters.
+- Persist transfer and deletion state so process death or device disconnection does not lose work.
+- Do not silently re-download manually deleted episodes during startup or reconnection.
+- Keep tool versions pinned and updateable independently from the application.
+
+## License
+
+The Windows reference project is GPL-3.0. Review source and dependency licenses before copying or adapting code. Preserve applicable notices and license obligations.
