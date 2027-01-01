@@ -18,6 +18,9 @@ class PodcastRepository(private val database: PodcastDatabase) {
     suspend fun episodes(): List<EpisodeEntity> = dao.getAllEpisodes()
     suspend fun episodes(playlistId: Long): List<EpisodeEntity> = dao.getEpisodesForPlaylist(playlistId)
     suspend fun pendingDeletions(): List<PendingWatchDeletionEntity> = dao.getPendingWatchDeletions()
+    suspend fun downloadCandidates(): List<EpisodeEntity> = dao.getAllEpisodes().filter {
+        !it.manuallyDeleted && it.status in setOf(EpisodeStatus.DISCOVERED, EpisodeStatus.QUEUED, EpisodeStatus.FAILED)
+    }
 
     suspend fun addPlaylist(url: String, title: String): Long {
         require(url.startsWith("https://www.youtube.com/") || url.startsWith("https://youtube.com/")) {
@@ -84,7 +87,7 @@ class PodcastRepository(private val database: PodcastDatabase) {
             if (dao.membershipCount(videoId) == 0) {
                 val episode = dao.getEpisode(videoId)
                 if (episode != null) {
-                    episode.localFilePath?.let { path ->
+                    listOfNotNull(episode.localFilePath, episode.artworkPath).forEach { path ->
                         val localFile = File(path)
                         if (localFile.exists() && !localFile.delete()) {
                             throw IOException("Could not remove local episode file: $path")
@@ -119,7 +122,7 @@ class PodcastRepository(private val database: PodcastDatabase) {
     suspend fun markEpisodeManuallyDeleted(videoId: String, watchRoot: String = "/sdcard/Music/Podcasts") {
         database.withTransaction {
             val episode = dao.getEpisode(videoId) ?: return@withTransaction
-            episode.localFilePath?.let { path ->
+            listOfNotNull(episode.localFilePath, episode.artworkPath).forEach { path ->
                 val localFile = File(path)
                 if (localFile.exists() && !localFile.delete()) {
                     throw IOException("Could not remove local episode file: $path")
@@ -144,6 +147,14 @@ class PodcastRepository(private val database: PodcastDatabase) {
 
     suspend fun updateEpisodeState(videoId: String, status: EpisodeStatus, localPath: String?, error: String? = null) {
         dao.setEpisodeState(videoId, status, localPath, error)
+    }
+
+    suspend fun markEpisodeDownloaded(videoId: String, localPath: String, artworkPath: String?, watchRelativePath: String) {
+        dao.setEpisodeDownloaded(videoId, localPath, artworkPath, watchRelativePath)
+    }
+
+    suspend fun markEpisodeWatchSynced(videoId: String) {
+        dao.markEpisodeWatchSynced(videoId)
     }
 
     suspend fun acknowledgeWatchDeletion(remotePath: String) {
