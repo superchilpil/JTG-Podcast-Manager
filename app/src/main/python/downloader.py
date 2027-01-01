@@ -56,7 +56,11 @@ def get_playlist_snapshot(url, js_runtime_path):
     _playlist_id_from_url(url)
     options = _base_options(js_runtime_path)
     options.update({
-        "extract_flat": False,
+        # Playlist scans only need stable IDs and display metadata. Full video
+        # extraction here causes yt-dlp to resolve every episode individually.
+        # "in_playlist" keeps playlist entries flat while still extracting the
+        # playlist itself, dramatically reducing requests for large playlists.
+        "extract_flat": "in_playlist",
         "skip_download": True,
         "lazy_playlist": False,
     })
