@@ -77,16 +77,18 @@ The app stores the playlist and episode records locally, so it can resume queued
 
 Install the Android APK from the project's [GitHub Releases](https://github.com/superchilpil/JTG-Podcast-Manager/releases) when a release is available. For development builds, download the debug APK artifact from the **Android Testing** GitHub Actions workflow.
 
-### 2. Prepare the watch
+### 2. Prepare the watch and network
 
-1. Enable **Developer options** on the watch.
-2. Open **Developer options → Wireless debugging** and turn it on.
-3. Keep the phone and watch connected to the same local network.
+**The phone and Wear OS watch must be connected to the same Wi-Fi network for Wireless ADB pairing, discovery, connection, and file transfer.** This is a current requirement of the app's network-based ADB transport. Having Wi-Fi enabled on both devices is not enough if they are connected to different networks or the router isolates devices from one another.
+
+1. Connect the phone and watch to the same Wi-Fi network.
+2. Enable **Developer options** on the watch.
+3. Open **Developer options → Wireless debugging** and turn it on.
 4. In JTG Podcast Manager, open the Watch screen and start pairing.
 5. On the watch, select **Pair new device** and enter the six-digit pairing code shown by the watch into the app.
 6. After pairing, connect using the watch's Wireless debugging connection endpoint.
 
-Pairing and connecting use separate endpoints. Pairing is normally a one-time step; later connections use the saved ADB host identity. The watch must still have Wireless debugging enabled and be reachable.
+Pairing and connecting use separate endpoints. Pairing is normally a one-time step; later connections use the saved ADB host identity. The watch must still have Wireless debugging enabled and be reachable on the same local network.
 
 ## How the Android implementation works
 
@@ -96,7 +98,7 @@ The app is built as a native Android application:
 - **Persistence:** Room over SQLite stores playlists, episodes, playlist memberships, and pending watch deletions.
 - **Playlist and audio retrieval:** Embedded Python 3.13 runs yt-dlp and yt-dlp-ejs through Chaquopy. A bundled QuickJS-ng runtime supports YouTube's JavaScript challenge requirements.
 - **MP3 conversion:** FFmpegKit performs audio conversion and encoding.
-- **Wireless ADB:** [Kadb](https://github.com/flyfishxu/Kadb) handles TLS pairing, shell commands, and file transfers. Android Network Service Discovery (NSD) discovers the watch's `_adb-tls-pairing._tcp` and `_adb-tls-connect._tcp` services.
+- **Wireless ADB:** [Kadb](https://github.com/flyfishxu/Kadb) handles TLS pairing, shell commands, and file transfers. Android Network Service Discovery (NSD) discovers the watch's `_adb-tls-pairing._tcp` and `_adb-tls-connect._tcp` services over the local Wi-Fi network.
 - **Background tasks:** WorkManager runs playlist checks, downloads, and watch synchronization with persistent work state and notifications.
 
 No Termux installation or separately installed ADB executable is required on the phone.
@@ -154,7 +156,7 @@ Release signing requires the repository Actions secrets `ANDROID_KEYSTORE_BASE64
 - Only public YouTube playlists and public videos are supported. Private and unlisted content is not supported.
 - YouTube availability, rate limits, and platform changes may prevent individual videos from being listed or downloaded.
 - Initial watch pairing requires a user-approved Wireless debugging pairing code on the watch.
-- The watch must have Wireless debugging enabled and be reachable on the local network for connection and synchronization.
+- The phone and watch must be on the same Wi-Fi network for the current Wireless ADB implementation; network isolation can prevent discovery or connection.
 - Android may defer background work based on battery, network, and system scheduling conditions.
 - Watch synchronization and deletion behavior should be validated against the specific Wear OS device and firmware; the Pixel Watch 5 is the primary test device.
 
