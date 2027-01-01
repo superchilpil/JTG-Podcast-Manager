@@ -281,6 +281,23 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                                     }
                                 }
                             }) { Text(if (expandedPlaylistId == playlist.id) "Hide episodes" else "Episodes") }
+                            TextButton(enabled = !loading, onClick = {
+                                scope.launch {
+                                    loading = true
+                                    runCatching {
+                                        app.podcastRepository.removePlaylist(playlist.id)
+                                        if (expandedPlaylistId == playlist.id) {
+                                            expandedPlaylistId = null
+                                            expandedEpisodes = emptyList()
+                                            selectedVideoIds = emptySet()
+                                        }
+                                        reload()
+                                        WatchSyncWorker.enqueue(app.applicationContext)
+                                        message = "Removed ${playlist.title}."
+                                    }.onFailure { message = it.message ?: "Could not remove playlist." }
+                                    loading = false
+                                }
+                            }) { Text("Remove") }
                         }
                         if (expandedPlaylistId == playlist.id) {
                             Text("${expandedEpisodes.size} episodes", style = MaterialTheme.typography.labelMedium)
