@@ -30,7 +30,7 @@ The Android implementation is being built as separate layers:
 - **UI:** Native Android UI for dashboard, playlists, library, watch sync, and settings.
 - **Domain:** Playlist reconciliation, episode state, and deletion rules ported from the Windows core.
 - **Persistence:** Room/SQLite-backed playlist, episode, membership, and pending-deletion state.
-- **Downloader:** Embedded Python 3.13 through Chaquopy, yt-dlp plus yt-dlp-ejs, and FFmpegKit for MP3 conversion. No Termux dependency.
+- **Downloader:** Embedded Python 3.13 through Chaquopy, pinned yt-dlp/yt-dlp-ejs, a bundled QuickJS-ng runtime for YouTube challenge solving, and FFmpegKit for MP3 conversion. No Termux dependency.
 - **Watch transport:** [Kadb](https://github.com/flyfishxu/Kadb) provides Wireless ADB TLS pairing, mDNS discovery, shell operations, and file transfer without bundling the ADB executable.
 - **Sync engine:** Idempotent reconciliation, retryable transfers, and acknowledged deletion processing.
 - **Background work:** Android background scheduling and foreground transfer execution where required.
@@ -49,7 +49,7 @@ https://github.com/ITDev93/Geminiman-WearOS-Manager
 
 ## Development status
 
-The repository now contains an Android/Compose build foundation, a Room data model and initial playlist reconciliation layer, a Kadb-backed Wireless ADB manager, and an embedded yt-dlp/FFmpeg bridge. This is early scaffolding, not a feature-complete app: the YouTube JavaScript challenge runtime, end-to-end synchronization orchestration, background workers, complete UI, and device validation are still outstanding.
+The repository now contains an Android/Compose build foundation, a Room data model and initial playlist reconciliation layer, a Kadb-backed Wireless ADB manager, an embedded yt-dlp/FFmpeg bridge, and a QuickJS-ng build/installation path for YouTube EJS. This is early scaffolding, not a feature-complete app: end-to-end synchronization orchestration, background workers, complete UI, and physical-device validation are still outstanding.
 
 ## Safety and reliability requirements
 
