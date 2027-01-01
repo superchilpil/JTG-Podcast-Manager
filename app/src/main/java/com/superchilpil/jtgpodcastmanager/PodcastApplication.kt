@@ -1,6 +1,8 @@
 package com.superchilpil.jtgpodcastmanager
 
 import android.app.Application
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import androidx.room.Room
 import com.superchilpil.jtgpodcastmanager.data.PodcastDatabase
 import com.superchilpil.jtgpodcastmanager.data.PodcastRepository
@@ -18,6 +20,9 @@ class PodcastApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!Python.isStarted()) {
+            Python.start(AndroidPlatform(this))
+        }
         database = Room.databaseBuilder(
             applicationContext,
             PodcastDatabase::class.java,
