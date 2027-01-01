@@ -25,6 +25,7 @@ data class EpisodeEntity(
     val webpageUrl: String,
     val status: EpisodeStatus = EpisodeStatus.DISCOVERED,
     val localFilePath: String? = null,
+    val artworkPath: String? = null,
     val watchRelativePath: String? = null,
     val publishedAt: Long? = null,
     val discoveredAt: Long,
@@ -70,7 +71,8 @@ enum class EpisodeStatus {
     DOWNLOADING,
     DOWNLOADED,
     FAILED,
-    DELETED
+    DELETED,
+    WATCH_SYNCED
 }
 
 data class DiscoveredVideo(
