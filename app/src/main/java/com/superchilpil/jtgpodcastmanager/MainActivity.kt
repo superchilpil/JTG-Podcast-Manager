@@ -163,7 +163,8 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
                     color = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
                 Text(
-                    watchInfo?.model ?: app.watchAdbManager.lastKnownWatchName() ?: "No watch paired yet",
+                    watchInfo?.model ?: app.watchAdbManager.lastKnownWatchName()
+                        ?: if (connected) "Paired watch" else "No watch paired yet",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 watchInfo?.let { info ->
