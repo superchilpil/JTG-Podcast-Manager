@@ -42,8 +42,6 @@ jobs:
           gradle-version: "8.13"
 
       - name: Build bundled QuickJS runtime
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: bash scripts/build-quickjs-android.sh
 
       - name: Run unit tests
