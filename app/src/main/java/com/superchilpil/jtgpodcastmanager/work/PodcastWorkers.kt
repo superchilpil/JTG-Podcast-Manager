@@ -203,11 +203,14 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
                     PodcastNotifications.WATCH_ID, index, episodes.size
                 ))
                 val localPath = episode.localFilePath ?: continue
-                val relativePath = episode.watchRelativePath ?: continue
+                val previousRelativePath = episode.watchRelativePath ?: continue
                 val localFile = File(localPath)
                 if (!localFile.isFile) continue
 
+                val playlistFolder = app.podcastRepository.playlistFolderForEpisode(episode.videoId)
+                val relativePath = "$playlistFolder/${localFile.name}"
                 val remotePath = WATCH_ROOT.trimEnd('/') + "/" + relativePath.trimStart('/')
+                val previousRemotePath = WATCH_ROOT.trimEnd('/') + "/" + previousRelativePath.trimStart('/')
                 val localSize = localFile.length()
                 val remoteSize = adb.remoteFileSize(remotePath)
                 var shouldPush = remoteSize != localSize
@@ -225,6 +228,13 @@ class WatchSyncWorker(context: Context, parameters: WorkerParameters) :
                     if (verifiedSize != localSize || (verifiedHash != null && verifiedHash != localHash)) {
                         throw IOException("Watch transfer verification failed for ${episode.title}.")
                     }
+                }
+                // Keep the old flat copy until the new playlist-folder copy is verified.
+                if (previousRelativePath != relativePath && adb.remoteFileSize(previousRemotePath) != null) {
+                    adb.deleteRemoteFile(previousRemotePath)
+                }
+                if (previousRelativePath != relativePath) {
+                    app.podcastRepository.updateWatchRelativePath(episode.videoId, relativePath)
                 }
                 app.podcastRepository.markEpisodeWatchSynced(episode.videoId)
                 transferred++
