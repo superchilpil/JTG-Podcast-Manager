@@ -28,6 +28,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -386,6 +387,9 @@ private fun SettingsScreen(app: PodcastApplication, modifier: Modifier = Modifie
     var automaticSync by remember {
         mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("automatic_sync", false))
     }
+    var intervalHours by remember {
+        mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("check_interval_hours", 1).toFloat())
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
         Text("MP3 bitrate: 320 kbps")
@@ -402,6 +406,14 @@ private fun SettingsScreen(app: PodcastApplication, modifier: Modifier = Modifie
                 }
             )
         }
+        Text("Playlist check interval: ${intervalHours.toInt()} hour(s)")
+        Slider(
+            value = intervalHours,
+            onValueChange = { intervalHours = it },
+            onValueChangeFinished = { app.setCheckIntervalHours(intervalHours.toInt()) },
+            valueRange = 1f..168f,
+            steps = 166
+        )
         Text("Content: public YouTube videos in public playlists only")
         Text("Authentication and browser cookies: disabled")
     }
