@@ -326,22 +326,39 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                                     }
                                 }
                             }
-                            Button(
-                                enabled = !loading && selectedVideoIds.isNotEmpty(),
-                                onClick = {
-                                    scope.launch {
-                                        loading = true
-                                        runCatching {
-                                            selectedVideoIds.forEach { app.podcastRepository.markEpisodeManuallyDeleted(it) }
-                                            WatchSyncWorker.enqueue(app.applicationContext)
-                                            expandedEpisodes = app.podcastRepository.episodes(playlist.id)
-                                            selectedVideoIds = emptySet()
-                                            message = "Selected episodes deleted and watch removals queued."
-                                        }.onFailure { message = it.message ?: "Could not delete selected episodes." }
-                                        loading = false
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = !loading && selectedVideoIds.isNotEmpty(),
+                                    onClick = {
+                                        scope.launch {
+                                            loading = true
+                                            runCatching {
+                                                val queued = app.podcastRepository.queueEpisodesForDownload(selectedVideoIds)
+                                                if (queued > 0) EpisodeDownloadWorker.enqueue(app.applicationContext)
+                                                message = "Queued $queued episode(s) for download."
+                                                selectedVideoIds = emptySet()
+                                            }.onFailure { message = it.message ?: "Could not queue selected episodes." }
+                                            loading = false
+                                        }
                                     }
-                                }
-                            ) { Text("Delete selected (${selectedVideoIds.size})") }
+                                ) { Text("Download selected") }
+                                TextButton(
+                                    enabled = !loading && selectedVideoIds.isNotEmpty(),
+                                    onClick = {
+                                        scope.launch {
+                                            loading = true
+                                            runCatching {
+                                                selectedVideoIds.forEach { app.podcastRepository.markEpisodeManuallyDeleted(it) }
+                                                WatchSyncWorker.enqueue(app.applicationContext)
+                                                expandedEpisodes = app.podcastRepository.episodes(playlist.id)
+                                                selectedVideoIds = emptySet()
+                                                message = "Selected episodes deleted and watch removals queued."
+                                            }.onFailure { message = it.message ?: "Could not delete selected episodes." }
+                                            loading = false
+                                        }
+                                    }
+                                ) { Text("Delete selected") }
+                            }
                         }
                     }
                 }
