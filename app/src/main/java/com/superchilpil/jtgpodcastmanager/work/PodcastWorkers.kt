@@ -27,6 +27,18 @@ private const val WATCH_ROOT = "/sdcard/Music/Podcasts"
 class PlaylistCheckWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
 
+    companion object {
+        fun enqueue(context: Context) {
+            val request = OneTimeWorkRequestBuilder<PlaylistCheckWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "check-playlists-now", ExistingWorkPolicy.KEEP, request
+            )
+        }
+    }
+
     override suspend fun doWork(): Result {
         val app = applicationContext as PodcastApplication
         val playlists = app.podcastRepository.playlists().filter { it.enabled }
@@ -191,7 +203,8 @@ object AutomaticSyncScheduler {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             PERIODIC_WATCH_SYNC, ExistingPeriodicWorkPolicy.UPDATE, watchSync
         )
-        PlaylistCheckWorker(context, androidx.work.WorkerParametersStub.create()).also { /* no direct worker invocation */ }
+        PlaylistCheckWorker.enqueue(context)
+        WatchSyncWorker.enqueue(context)
     }
 
     fun disable(context: Context) {
