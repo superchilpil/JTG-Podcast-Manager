@@ -56,6 +56,9 @@ interface PodcastDao {
     @Query("UPDATE episodes SET status = 'DOWNLOADED', localFilePath = :localPath, artworkPath = :artworkPath, watchRelativePath = :watchRelativePath, lastError = NULL WHERE videoId = :videoId AND manuallyDeleted = 0")
     suspend fun setEpisodeDownloaded(videoId: String, localPath: String, artworkPath: String?, watchRelativePath: String)
 
+    @Query("UPDATE episodes SET watchRelativePath = :relativePath WHERE videoId = :videoId")
+    suspend fun setWatchRelativePath(videoId: String, relativePath: String)
+
     @Query("UPDATE episodes SET status = 'WATCH_SYNCED' WHERE videoId = :videoId AND manuallyDeleted = 0")
     suspend fun markEpisodeWatchSynced(videoId: String)
 
