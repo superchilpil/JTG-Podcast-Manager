@@ -1,6 +1,8 @@
 package com.superchilpil.jtgpodcastmanager.data
 
 import androidx.room.withTransaction
+import java.io.File
+import java.io.IOException
 
 /**
  * Android port of the Windows manager's playlist-mirroring rules.
@@ -77,6 +79,12 @@ class PodcastRepository(private val database: PodcastDatabase) {
             if (dao.membershipCount(videoId) == 0) {
                 val episode = dao.getEpisode(videoId)
                 if (episode != null) {
+                    episode.localFilePath?.let { path ->
+                        val localFile = File(path)
+                        if (localFile.exists() && !localFile.delete()) {
+                            throw IOException("Could not remove local episode file: $path")
+                        }
+                    }
                     val relativePath = episode.watchRelativePath
                     if (!relativePath.isNullOrBlank()) {
                         val remote = joinRemotePath(watchRoot, relativePath)
@@ -106,6 +114,12 @@ class PodcastRepository(private val database: PodcastDatabase) {
     suspend fun markEpisodeManuallyDeleted(videoId: String, watchRoot: String = "/sdcard/Music/Podcasts") {
         database.withTransaction {
             val episode = dao.getEpisode(videoId) ?: return@withTransaction
+            episode.localFilePath?.let { path ->
+                val localFile = File(path)
+                if (localFile.exists() && !localFile.delete()) {
+                    throw IOException("Could not remove local episode file: $path")
+                }
+            }
             val relativePath = episode.watchRelativePath
             if (!relativePath.isNullOrBlank()) {
                 dao.queueWatchDeletion(
