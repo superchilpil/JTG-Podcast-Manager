@@ -139,6 +139,21 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         return WatchDeviceInfo(model, androidVersion, total, used, available)
     }
 
+
+    suspend fun remoteSha256(remotePath: String): String? {
+        requireAbsoluteRemotePath(remotePath)
+        return operationMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val active = client ?: throw IOException("No watch is connected.")
+                val response = active.shell("sha256sum -- ${quote(remotePath)}")
+                if (response.exitCode != 0) return@withContext null
+                response.allOutput.trim().split(Regex("\\s+")).firstOrNull()
+                    ?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+                    ?.lowercase()
+            }
+        }
+    }
+
     suspend fun listFiles(remoteDirectory: String): List<String> {
         requireAbsoluteRemotePath(remoteDirectory)
         val output = runShell("mkdir -p -- ${quote(remoteDirectory)} && find ${quote(remoteDirectory)} -type f -print")
