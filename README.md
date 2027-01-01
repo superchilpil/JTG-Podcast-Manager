@@ -35,7 +35,7 @@ The Android implementation is being built as separate layers:
 - **Sync engine:** Idempotent reconciliation, retryable transfers, and acknowledged deletion processing.
 - **Background work:** Android background scheduling and foreground transfer execution where required.
 
-Kadb is an Apache-2.0 Kotlin library which is already used by WearOS Toolbox. GeminiMan remains a workflow reference only; its ADB implementation is not being copied.
+Kadb is an Apache-2.0 Kotlin library which is already used by WearOS Toolbox. Android Network Service Discovery (NSD) is used directly for `_adb._tcp`, `_adb-tls-connect._tcp`, and `_adb-tls-pairing._tcp` discovery. GeminiMan remains a workflow reference only; its ADB implementation is not being copied.
 
 ## Reference implementation
 
