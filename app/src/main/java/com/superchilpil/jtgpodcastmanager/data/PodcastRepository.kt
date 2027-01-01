@@ -1,0 +1,143 @@
+package com.superchilpil.jtgpodcastmanager.data
+
+import androidx.room.withTransaction
+
+/**
+ * Android port of the Windows manager's playlist-mirroring rules.
+ *
+ * A caller may only invoke reconcilePlaylist after yt-dlp has returned a
+ * complete, successful playlist snapshot. Failed fetches must not be passed
+ * here because missing entries are interpreted as removals.
+ */
+class PodcastRepository(private val database: PodcastDatabase) {
+    private val dao = database.podcastDao()
+
+    suspend fun playlists(): List<PlaylistEntity> = dao.getPlaylists()
+    suspend fun episodes(): List<EpisodeEntity> = dao.getAllEpisodes()
+    suspend fun episodes(playlistId: Long): List<EpisodeEntity> = dao.getEpisodesForPlaylist(playlistId)
+    suspend fun pendingDeletions(): List<PendingWatchDeletionEntity> = dao.getPendingWatchDeletions()
+
+    suspend fun addPlaylist(url: String, title: String): Long {
+        require(url.startsWith("https://www.youtube.com/") || url.startsWith("https://youtube.com/")) {
+            "Only YouTube playlist URLs are supported."
+        }
+        require(url.contains("list=")) { "The URL does not contain a YouTube playlist ID." }
+        return dao.upsertPlaylist(PlaylistEntity(url = url, title = title))
+    }
+
+    suspend fun setPlaylistEnabled(playlist: PlaylistEntity, enabled: Boolean) {
+        dao.upsertPlaylist(playlist.copy(enabled = enabled))
+    }
+
+    suspend fun reconcilePlaylist(
+        playlistId: Long,
+        snapshot: List<DiscoveredVideo>,
+        checkedAt: Long = System.currentTimeMillis(),
+        watchRoot: String = "/sdcard/Music/Podcasts"
+    ): ReconciliationResult = database.withTransaction {
+        require(snapshot.map { it.videoId }.distinct().size == snapshot.size) {
+            "Playlist snapshot contains duplicate video IDs."
+        }
+        val playlist = dao.getPlaylist(playlistId)
+            ?: throw IllegalArgumentException("Playlist $playlistId does not exist.")
+
+        val currentIds = snapshot.map { it.videoId }.toSet()
+        val previousIds = dao.getPlaylistVideoIds(playlistId).toSet()
+        val newlyDiscovered = snapshot.count { dao.getEpisode(it.videoId) == null }
+        val queued = mutableListOf<PendingWatchDeletionEntity>()
+
+        snapshot.forEach { video ->
+            val existing = dao.getEpisode(video.videoId)
+            val episode = if (existing == null) {
+                EpisodeEntity(
+                    videoId = video.videoId,
+                    title = video.title,
+                    channelName = video.channelName,
+                    webpageUrl = video.webpageUrl,
+                    publishedAt = video.publishedAt,
+                    discoveredAt = checkedAt
+                )
+            } else {
+                existing.copy(
+                    title = video.title,
+                    channelName = video.channelName ?: existing.channelName,
+                    webpageUrl = video.webpageUrl,
+                    publishedAt = video.publishedAt ?: existing.publishedAt
+                )
+            }
+            // Preserve DELETED/manual suppression: a later scan must not
+            // re-queue a user-deleted episode for download.
+            dao.upsertEpisode(episode)
+            dao.addMembership(PlaylistMembershipEntity(playlistId, video.videoId))
+        }
+
+        val removedIds = previousIds - currentIds
+        removedIds.forEach { videoId ->
+            dao.removeMembership(playlistId, videoId)
+            if (dao.membershipCount(videoId) == 0) {
+                val episode = dao.getEpisode(videoId)
+                if (episode != null) {
+                    val relativePath = episode.watchRelativePath
+                    if (!relativePath.isNullOrBlank()) {
+                        val remote = joinRemotePath(watchRoot, relativePath)
+                        val deletion = PendingWatchDeletionEntity(
+                            remotePath = remote,
+                            videoId = videoId,
+                            localPath = episode.localFilePath,
+                            queuedAt = checkedAt
+                        )
+                        dao.queueWatchDeletion(deletion)
+                        queued += deletion
+                    }
+                    dao.deleteEpisode(videoId)
+                }
+            }
+        }
+
+        dao.setPlaylistChecked(playlistId, checkedAt)
+        ReconciliationResult(
+            playlistTitle = playlist.title,
+            newlyDiscovered = newlyDiscovered,
+            removedFromPlaylist = removedIds.size,
+            queuedWatchDeletions = queued
+        )
+    }
+
+    suspend fun markEpisodeManuallyDeleted(videoId: String, watchRoot: String = "/sdcard/Music/Podcasts") {
+        database.withTransaction {
+            val episode = dao.getEpisode(videoId) ?: return@withTransaction
+            val relativePath = episode.watchRelativePath
+            if (!relativePath.isNullOrBlank()) {
+                dao.queueWatchDeletion(
+                    PendingWatchDeletionEntity(
+                        remotePath = joinRemotePath(watchRoot, relativePath),
+                        videoId = videoId,
+                        localPath = episode.localFilePath,
+                        queuedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+            // Keep the record and playlist memberships so a playlist scan
+            // does not mistake this intentional deletion for a new episode.
+            dao.markManuallyDeleted(videoId)
+        }
+    }
+
+    suspend fun updateEpisodeState(videoId: String, status: EpisodeStatus, localPath: String?, error: String? = null) {
+        dao.setEpisodeState(videoId, status, localPath, error)
+    }
+
+    suspend fun acknowledgeWatchDeletion(remotePath: String) {
+        dao.resolveWatchDeletion(remotePath)
+    }
+
+    private fun joinRemotePath(root: String, relative: String): String =
+        root.trimEnd('/') + "/" + relative.trimStart('/')
+}
+
+data class ReconciliationResult(
+    val playlistTitle: String,
+    val newlyDiscovered: Int,
+    val removedFromPlaylist: Int,
+    val queuedWatchDeletions: List<PendingWatchDeletionEntity>
+)
