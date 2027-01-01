@@ -34,9 +34,9 @@ for ABI in arm64-v8a x86_64; do
     exit 1
   fi
 
-  DEST="$ROOT/app/src/main/assets/jsruntime/$ABI"
+  DEST="$ROOT/app/src/main/jniLibs/$ABI"
   mkdir -p "$DEST"
-  install -m 0755 "$QJS" "$DEST/qjs"
-  "$DEST/qjs" --help >/dev/null 2>&1 || true
-  echo "Built QuickJS for $ABI: $DEST/qjs"
+  install -m 0755 "$QJS" "$DEST/libqjs.so"
+  "$DEST/libqjs.so" --help >/dev/null 2>&1
+  echo "Built QuickJS for $ABI: $DEST/libqjs.so"
 done
