@@ -62,9 +62,6 @@ dependencies {
     implementation("com.flyfishxu:kadb:2.2.0")
     implementation("com.flyfishxu:kadb-mdns:2.2.0")
 
-    // Embedded Python for the yt-dlp downloader; no Termux installation required.
-    implementation("com.chaquo.python:gradle:17.2.0")
-
     // FFmpegKit-compatible Android runtime, pinned to an LGPL build.
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9")
 
