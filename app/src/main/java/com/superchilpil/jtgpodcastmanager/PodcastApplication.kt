@@ -33,7 +33,7 @@ class PodcastApplication : Application() {
             "podcast-library.db"
         ).build()
         podcastRepository = PodcastRepository(database)
-        ytDlpService = YtDlpService()
+        ytDlpService = YtDlpService(applicationContext)
         watchAdbManager = WatchAdbManager(applicationContext)
     }
 }
