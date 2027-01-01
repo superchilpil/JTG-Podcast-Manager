@@ -62,6 +62,18 @@ The repository now contains a native Android dashboard, playlist and library scr
 - Keep tool versions pinned and updateable independently from the application.
 
 
+
+## First-time watch pairing
+
+Wireless ADB requires one initial approval on the watch; Android does not allow an app to silently authorize its own ADB host.
+
+1. Connect the phone and watch to the same Wi-Fi network.
+2. On the watch, open **Developer options → Wireless debugging → Pair new device**.
+3. In the app's **Watch** tab, discover the pairing endpoint and enter the six-digit code shown by the watch.
+4. Connect to the discovered TLS endpoint.
+
+The app stores its ADB host identity and the watch's discovered service name. Later connections can be re-established automatically without entering an IP address, port, or pairing code again.
+
 ## Building locally
 
 Requirements:
