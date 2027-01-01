@@ -248,7 +248,15 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(playlist.title, style = MaterialTheme.typography.titleMedium)
                         Text(playlist.url, style = MaterialTheme.typography.bodySmall)
-                        Text(if (playlist.enabled) "Enabled" else "Paused")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (playlist.enabled) "Automatic checks enabled" else "Paused")
+                            Switch(checked = playlist.enabled, onCheckedChange = { enabled ->
+                                scope.launch {
+                                    app.podcastRepository.setPlaylistEnabled(playlist, enabled)
+                                    reload()
+                                }
+                            })
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(enabled = !loading, onClick = {
                                 scope.launch {
