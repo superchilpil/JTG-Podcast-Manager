@@ -4,9 +4,6 @@ import android.content.Context
 import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.cert.KadbCert
 import com.flyfishxu.kadb.cert.OkioFilePrivateKeyStore
-import com.flyfishxu.kadb.mdns.KadbMdnsAndroid
-import com.flyfishxu.kadb.mdns.MdnsEndpoint
-import com.flyfishxu.kadb.mdns.MdnsServiceType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,9 +21,9 @@ import java.io.IOException
 class WatchAdbManager(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val operationMutex = Mutex()
-    private val mdns = KadbMdnsAndroid(appContext)
+    private val mdns = WatchMdnsDiscovery(appContext)
     private var client: Kadb? = null
-    private var connectedEndpoint: MdnsEndpoint? = null
+    private var connectedEndpoint: WatchAdbEndpoint? = null
 
     val discoveryState = mdns.state
 
@@ -44,7 +41,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
     fun stopDiscovery() = mdns.stop()
 
     suspend fun pair(endpoint: MdnsEndpoint, pairingCode: String) {
-        require(endpoint.serviceType == MdnsServiceType.TLS_PAIRING) {
+        require(endpoint.serviceType == WatchAdbServiceType.TLS_PAIRING) {
             "Select the pairing endpoint shown by the watch's Pair new device screen."
         }
         require(pairingCode.matches(Regex("\\d{6}"))) {
@@ -56,7 +53,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
     }
 
     suspend fun connect(endpoint: MdnsEndpoint) = operationMutex.withLock {
-        require(endpoint.serviceType == MdnsServiceType.TLS_CONNECT || endpoint.serviceType == MdnsServiceType.ADB) {
+        require(endpoint.serviceType == WatchAdbServiceType.TLS_CONNECT || endpoint.serviceType == WatchAdbServiceType.ADB) {
             "Select the watch's Wireless debugging connection endpoint."
         }
         withContext(Dispatchers.IO) {
