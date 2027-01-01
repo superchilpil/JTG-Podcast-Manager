@@ -7,33 +7,35 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** Installs the ABI-matched QuickJS-ng executable used by yt-dlp-ejs. */
+/**
+ * Locates the ABI-matched QuickJS-ng executable packaged as an Android native
+ * library. Android extracts native libraries into its executable library
+ * directory; app files/cache directories may be mounted noexec.
+ */
 class QuickJsRuntimeInstaller(context: Context) {
     private val appContext = context.applicationContext
 
     suspend fun ensureInstalled(): File = withContext(Dispatchers.IO) {
         val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "x86_64" }
             ?: throw IOException("This device ABI is not supported by the bundled JavaScript runtime.")
-        val asset = "jsruntime/$abi/qjs"
-        val target = File(appContext.filesDir, "runtime/$abi/qjs")
-        val expectedVersion = "QuickJS-ng version 0.19.0"
 
-        val installedVersion = if (target.isFile) runCatching { readHelp(target) }.getOrDefault("") else ""
-        if (!installedVersion.contains(expectedVersion)) {
-            target.parentFile?.mkdirs()
-            appContext.assets.open(asset).use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
-        if (!target.setExecutable(true, true)) {
-            throw IOException("Could not mark the JavaScript runtime executable.")
+        val nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir)
+        val candidates = listOf(
+            File(nativeLibraryDir, "libqjs.so"),
+            File(nativeLibraryDir, "libqjs-$abi.so")
+        )
+        val runtime = candidates.firstOrNull { it.isFile }
+            ?: throw IOException("The bundled QuickJS runtime is missing for $abi. Reinstall the app.")
+
+        if (!runtime.canExecute() && !runtime.setExecutable(true, true)) {
+            throw IOException("Android did not grant execute permission to the bundled QuickJS runtime.")
         }
 
-        val output = readHelp(target)
-        if (!output.contains(expectedVersion)) {
+        val output = readHelp(runtime)
+        if (!output.contains("QuickJS-ng version 0.19.0")) {
             throw IOException("The bundled QuickJS runtime failed its self-check: $output")
         }
-        target
+        runtime
     }
 
     private fun readHelp(binary: File): String {
@@ -41,7 +43,10 @@ class QuickJsRuntimeInstaller(context: Context) {
             .redirectErrorStream(true)
             .start()
         val output = process.inputStream.bufferedReader().use { it.readText() }
-        process.waitFor()
+        val exitCode = process.waitFor()
+        if (exitCode != 0) {
+            throw IOException("QuickJS self-check exited with code $exitCode: $output")
+        }
         return output
     }
 }
