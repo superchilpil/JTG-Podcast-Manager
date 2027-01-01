@@ -49,6 +49,7 @@ class PlaylistCheckWorker(context: Context, parameters: WorkerParameters) :
         ))
         var checked = 0
         var discovered = 0
+        var unavailable = 0
         for ((index, playlist) in playlists.withIndex()) {
             setForeground(PodcastNotifications.foregroundInfo(
                 applicationContext, "Checking YouTube playlists", playlist.title,
@@ -65,11 +66,12 @@ class PlaylistCheckWorker(context: Context, parameters: WorkerParameters) :
                 discovered += result.newlyDiscovered
                 checked++
             } catch (_: Exception) {
+                unavailable++
                 // A failed or partial fetch is deliberately not reconciled:
                 // it must never be interpreted as playlist removals.
             }
         }
-        PodcastNotifications.show(applicationContext, "Playlist check complete", "$checked playlist(s) checked; $discovered new episode(s).", PodcastNotifications.PLAYLIST_ID)
+        PodcastNotifications.show(applicationContext, "Playlist check complete", "$checked playlist(s) checked; $discovered new episode(s); $unavailable unavailable.", PodcastNotifications.PLAYLIST_ID)
         EpisodeDownloadWorker.enqueue(applicationContext)
         return Result.success()
     }
