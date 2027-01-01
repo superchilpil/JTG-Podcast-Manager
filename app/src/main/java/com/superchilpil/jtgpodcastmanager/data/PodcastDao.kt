@@ -50,7 +50,7 @@ interface PodcastDao {
     @Query("UPDATE playlists SET lastCheckedAt = :checkedAt WHERE id = :playlistId")
     suspend fun setPlaylistChecked(playlistId: Long, checkedAt: Long)
 
-    @Query("UPDATE episodes SET status = :status, localFilePath = :localPath, lastError = :error WHERE videoId = :videoId")
+    @Query("UPDATE episodes SET status = :status, localFilePath = :localPath, lastError = :error WHERE videoId = :videoId AND manuallyDeleted = 0")
     suspend fun setEpisodeState(videoId: String, status: EpisodeStatus, localPath: String?, error: String?)
 
     @Query("UPDATE episodes SET status = 'DELETED', manuallyDeleted = 1, localFilePath = NULL, lastError = NULL WHERE videoId = :videoId")
