@@ -132,17 +132,25 @@ private fun PodcastManagerApp(app: PodcastApplication) {
 
 @Composable
 private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifier, navigate: (AppTab) -> Unit) {
+    val scope = rememberCoroutineScope()
     var playlistCount by remember { mutableStateOf(0) }
     var episodeCount by remember { mutableStateOf(0) }
     var watchInfo by remember { mutableStateOf<WatchDeviceInfo?>(null) }
+    var connected by remember { mutableStateOf(app.watchAdbManager.isConnected()) }
+    var connecting by remember { mutableStateOf(false) }
+    var watchMessage by remember { mutableStateOf<String?>(null) }
     var automaticSync by remember {
         mutableStateOf(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("automatic_sync", false))
     }
     LaunchedEffect(Unit) {
         playlistCount = app.podcastRepository.playlists().size
         episodeCount = app.podcastRepository.episodes().size
-        if (app.watchAdbManager.isConnected()) {
-            watchInfo = runCatching { app.watchAdbManager.getDeviceInfo() }.getOrNull()
+        while (true) {
+            connected = app.watchAdbManager.isConnected()
+            if (connected) {
+                watchInfo = runCatching { app.watchAdbManager.getDeviceInfo() }.getOrNull()
+            }
+            delay(2_000)
         }
     }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -151,16 +159,39 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Watch status", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (app.watchAdbManager.isConnected()) "Connected over Wireless ADB" else "Disconnected",
-                    color = if (app.watchAdbManager.isConnected()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    if (connected) "Connected over Wireless ADB" else "Disconnected",
+                    color = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
+                Text(
+                    watchInfo?.model ?: app.watchAdbManager.lastKnownWatchName() ?: "No watch paired yet",
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 watchInfo?.let { info ->
-                    Text(info.model)
                     if (info.storageTotalBytes != null && info.storageAvailableBytes != null) {
                         Text("${formatBytes(info.storageAvailableBytes)} free of ${formatBytes(info.storageTotalBytes)}")
                     }
                 }
-                Button(onClick = { navigate(AppTab.WATCH) }) { Text("Manage watch connection") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !connected && !connecting, onClick = {
+                        scope.launch {
+                            connecting = true
+                            watchMessage = "Looking for the previously paired watch…"
+                            val result = runCatching { app.watchAdbManager.reconnectLastKnown(20_000) }
+                            connected = result.getOrDefault(false)
+                            if (connected) {
+                                watchInfo = runCatching { app.watchAdbManager.getDeviceInfo() }.getOrNull()
+                                watchMessage = "Connected to the watch."
+                                WatchSyncWorker.enqueue(app.applicationContext)
+                            } else {
+                                watchMessage = result.exceptionOrNull()?.message
+                                    ?: "Watch not found. Enable Wireless debugging and keep the watch nearby."
+                            }
+                            connecting = false
+                        }
+                    }) { Text(if (connecting) "Connecting…" else if (connected) "Connected" else "Connect") }
+                    TextButton(onClick = { navigate(AppTab.WATCH) }) { Text("Manage watch") }
+                }
+                watchMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -196,7 +227,6 @@ private fun DashboardScreen(app: PodcastApplication, modifier: Modifier = Modifi
         }
     }
 }
-
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier) {
