@@ -87,7 +87,9 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         }
     }
 
-    fun lastKnownWatchName(): String? = preferences.getString("watch_model", null)\n\n    suspend fun reconnectLastKnown(timeoutMs: Long = 12_000): Boolean {
+    fun lastKnownWatchName(): String? = preferences.getString("watch_model", null)
+
+    suspend fun reconnectLastKnown(timeoutMs: Long = 12_000): Boolean {
         if (isConnected()) return true
         val savedName = preferences.getString("service_name", null) ?: return false
         mdns.start()
@@ -125,7 +127,6 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         }
     }
 
-
     suspend fun getDeviceInfo(): WatchDeviceInfo {
         val model = runShell("getprop ro.product.model").trim().ifBlank { "Wear OS watch" }
         val androidVersion = runShell("getprop ro.build.version.release").trim()
@@ -136,9 +137,9 @@ class WatchAdbManager(context: Context) : AutoCloseable {
         val total = columns?.getOrNull(1)?.toLongOrNull()?.times(1024)
         val used = columns?.getOrNull(2)?.toLongOrNull()?.times(1024)
         val available = columns?.getOrNull(3)?.toLongOrNull()?.times(1024)
-        preferences.edit().putString("watch_model", model).apply()\n        return WatchDeviceInfo(model, androidVersion, total, used, available)
+        preferences.edit().putString("watch_model", model).apply()
+        return WatchDeviceInfo(model, androidVersion, total, used, available)
     }
-
 
     suspend fun remoteSha256(remotePath: String): String? {
         requireAbsoluteRemotePath(remotePath)
@@ -216,7 +217,7 @@ class WatchAdbManager(context: Context) : AutoCloseable {
     private fun quote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
-
+ 
 data class WatchDeviceInfo(
     val model: String,
     val androidVersion: String,
