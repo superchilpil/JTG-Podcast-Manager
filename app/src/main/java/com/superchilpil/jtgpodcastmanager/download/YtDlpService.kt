@@ -81,7 +81,9 @@ class YtDlpService(context: Context) {
             throw IOException("yt-dlp did not produce an audio source for $videoId.")
         }
 
-        val output = File(outputDirectory, "$videoId.mp3")
+        val baseName = source.name.substringBeforeLast('.')
+        val temporaryOutput = File(outputDirectory, "$baseName.converted.mp3")
+        val output = File(outputDirectory, "$baseName.mp3")
         val arguments = mutableListOf("-y", "-i", source.absolutePath)
         if (artwork?.isFile == true) {
             arguments += listOf(
@@ -102,14 +104,19 @@ class YtDlpService(context: Context) {
         )
         title?.let { arguments += listOf("-metadata", "title=$it") }
         channel?.let { arguments += listOf("-metadata", "artist=$it") }
-        arguments += output.absolutePath
+        arguments += temporaryOutput.absolutePath
 
         val session = FFmpegKit.executeWithArguments(arguments.toTypedArray())
-        if (!ReturnCode.isSuccess(session.returnCode) || !output.isFile || output.length() == 0L) {
-            output.delete()
+        if (!ReturnCode.isSuccess(session.returnCode) || !temporaryOutput.isFile || temporaryOutput.length() == 0L) {
+            temporaryOutput.delete()
             throw IOException("FFmpeg failed to convert $videoId to MP3 (return code ${session.returnCode}).")
         }
-        if (source.absolutePath != output.absolutePath) source.delete()
+        source.delete()
+        output.delete()
+        if (!temporaryOutput.renameTo(output)) {
+            temporaryOutput.copyTo(output, overwrite = true)
+            temporaryOutput.delete()
+        }
         output
     }
 
