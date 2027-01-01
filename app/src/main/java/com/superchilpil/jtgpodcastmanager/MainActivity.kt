@@ -249,6 +249,13 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
     var message by remember { mutableStateOf<String?>(null) }
     suspend fun reload() { playlists = app.podcastRepository.playlists() }
     LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(expandedPlaylistId) {
+        val playlistId = expandedPlaylistId ?: return@LaunchedEffect
+        while (true) {
+            expandedEpisodes = app.podcastRepository.episodes(playlistId)
+            delay(1_000)
+        }
+    }
 
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("YouTube playlists", style = MaterialTheme.typography.headlineSmall)
@@ -381,7 +388,7 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                                     }
                                     Column(Modifier.weight(1f).padding(top = 10.dp)) {
                                         Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title)
-                                        Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall)
+                                        Text(episodeStatusLabel(episode.status), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -454,6 +461,16 @@ private fun LibraryScreen(app: PodcastApplication, modifier: Modifier = Modifier
     }
 }
 
+private fun episodeStatusLabel(status: EpisodeStatus): String = when (status) {
+    EpisodeStatus.DISCOVERED -> "Waiting to download"
+    EpisodeStatus.QUEUED -> "Queued for download"
+    EpisodeStatus.DOWNLOADING -> "Downloading MP3…"
+    EpisodeStatus.DOWNLOADED -> "Downloaded — waiting for watch sync"
+    EpisodeStatus.WATCH_SYNCED -> "Synced to watch"
+    EpisodeStatus.FAILED -> "Download failed — will retry"
+    EpisodeStatus.DELETED -> "Deleted"
+}
+
 @Composable
 private fun EpisodeCard(episode: EpisodeEntity, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
@@ -467,7 +484,7 @@ private fun EpisodeCard(episode: EpisodeEntity, onDelete: () -> Unit) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(episode.channelName?.let { "$it — ${episode.title}" } ?: episode.title, style = MaterialTheme.typography.titleMedium)
-                Text(episode.status.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium)
+                Text(episodeStatusLabel(episode.status), style = MaterialTheme.typography.labelMedium)
                 if (episode.status != EpisodeStatus.DELETED) {
                     TextButton(onClick = onDelete) { Text("Delete episode") }
                 }
