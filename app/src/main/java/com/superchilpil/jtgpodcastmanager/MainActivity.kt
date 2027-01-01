@@ -253,6 +253,7 @@ private fun PlaylistScreen(app: PodcastApplication, modifier: Modifier = Modifie
                             Switch(checked = playlist.enabled, onCheckedChange = { enabled ->
                                 scope.launch {
                                     app.podcastRepository.setPlaylistEnabled(playlist, enabled)
+                                    if (enabled) EpisodeDownloadWorker.enqueue(app.applicationContext)
                                     reload()
                                 }
                             })
