@@ -5,7 +5,7 @@ This application incorporates or depends on the following third-party projects. 
 ## Kadb
 - Project: https://github.com/flyfishxu/Kadb
 - License: Apache License 2.0
-- Used for: Wireless ADB pairing, mDNS discovery, shell access, and file transfer.
+- Used for: Wireless ADB pairing, shell access, and file transfer.
 
 ## Chaquopy
 - Project: https://github.com/chaquo/chaquopy
@@ -20,7 +20,7 @@ This application incorporates or depends on the following third-party projects. 
 ## yt-dlp-ejs
 - Project: https://github.com/yt-dlp/ejs
 - License: The Unlicense; bundled components retain their own MIT/ISC notices.
-- Used for: YouTube JavaScript challenge solver scripts. A supported JS runtime is still required for full YouTube support.
+- Used for: YouTube JavaScript challenge solver scripts. QuickJS-ng is bundled as the supported JavaScript runtime.
 
 ## QuickJS-ng
 - Project: https://github.com/quickjs-ng/quickjs
